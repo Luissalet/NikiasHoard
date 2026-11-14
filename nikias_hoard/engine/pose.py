@@ -10,7 +10,8 @@ decide the matches, never colour similarity to the destination.
 ``rgb`` (dominant RGB list or None), ``confidence``, ``part`` (or None), and a
 ``reason``. A part identifies its sampled component, normalized source centre
 and share of source samples. Confidence measures geometric evidence, not a
-calibrated probability. Repeated indistinguishable parts are left uncoloured.
+calibrated probability. Recognized parts anchor body-axis order and neighbourhood
+distances; repeated parts with no distinguishing context are left uncoloured.
 This cannot recover semantic identities, bones, or small printed patterns.
 All geometric distances and thresholds are relative to shape size.
 """
@@ -46,6 +47,8 @@ def _sample(points, limit=5000):
 
 
 def _partitions(points, rgb, count):
+    # A heavily segmented target need not imply that many rigid source parts.
+    count = min(count, 32)
     n = len(points)
     tree = cKDTree(points)
     d, near = tree.query(points, k=min(13, n))
@@ -117,14 +120,74 @@ def _dominant(rgb):
     return np.median(rgb[keys == values[counts.argmax()]], axis=0).astype(int).tolist()
 
 
-def transfer(points: np.ndarray, rgb: np.ndarray, mesh: Mesh, regions: np.ndarray) -> dict:
+def _distinct(scores, i, j, minimum=0.6):
+    value = scores[i, j]
+    return (value >= minimum
+            and value - np.max(np.delete(scores[i], j), initial=0) >= 0.12
+            and value - np.max(np.delete(scores[:, j], i), initial=0) >= 0.12)
+
+
+def _context(parts, targets, anchors, scale):
+    """Rotation-invariant order and neighbourhood evidence from unique fits only.
+
+    Two separated, consistently spaced anchors define an oriented body axis.
+    Distances to nearby anchors distinguish equal parts at the same height when
+    the neighbourhood is asymmetric. A symmetric arrangement supplies no evidence.
+    """
+    penalty = np.ones((len(targets), len(parts)))
+    if len(anchors) < 2:
+        return penalty
+    sc = np.array([p.mean(0) for p in parts]) * scale
+    tc = np.array([p.mean(0) for p in targets])
+    pair, longest = None, 0.1
+    for a, (i, j) in enumerate(anchors):
+        for k, l in anchors[a + 1:]:
+            sd, td = np.linalg.norm(sc[l] - sc[j]), np.linalg.norm(tc[k] - tc[i])
+            if min(sd, td) > longest and abs(np.log(sd / td)) < 0.25:
+                pair, longest = ((i, j), (k, l)), min(sd, td)
+    if pair is None:
+        return penalty
+    (i, j), (k, l) = pair
+    sa, ta = sc[l] - sc[j], tc[k] - tc[i]
+    sl, tl = np.linalg.norm(sa), np.linalg.norm(ta)
+    source_order = (sc - sc[j]) @ sa / sl**2
+    target_order = (tc - tc[i]) @ ta / tl**2
+    si, ti = np.array([j for i, j in anchors]), np.array([i for i, j in anchors])
+    sd = np.linalg.norm(sc[:, None] - sc[si], axis=2) / sl
+    td = np.linalg.norm(tc[:, None] - tc[ti], axis=2) / tl
+    for r in range(len(targets)):
+        near = np.argsort(td[r])[:3]
+        neighbour_error = np.sqrt(np.mean((sd[:, near] - td[r, near])**2, axis=1))
+        order_error = np.abs(source_order - target_order[r])
+        penalty[r] = np.exp(-((order_error / 0.3)**2 + (neighbour_error / 0.3)**2))
+    # Do not penalize the already verified anchors for movement elsewhere.
+    for i, j in anchors:
+        penalty[i, j] = 1
+    return penalty
+
+
+def transfer(points: np.ndarray, rgb: np.ndarray, mesh: Mesh, regions: np.ndarray,
+             *, max_candidates: int = 6, diagnostics: dict | None = None) -> dict:
     """Match source parts to face regions, returning only reliable dominant colours.
 
     ``rgb`` uses 0..255 channels; ``regions`` is one nonnegative integer per
     mesh face (ids need not be contiguous). Inputs are never modified. Sparse,
     flat, unmatched and ambiguous parts return None rather than guessed paint.
     Local fitting uses ``source.register`` restricted to one destination region.
+    At most ``max_candidates`` fits per region and partition are attempted.
+    Unevaluated candidates retain their geometric upper bound as ambiguity
+    rivals, so truncating the search cannot manufacture a unique match.
+    Optional ``diagnostics`` receives counts and elapsed seconds, not face data.
     """
+    from time import perf_counter
+
+    started = perf_counter()
+    if not isinstance(max_candidates, int) or max_candidates < 1:
+        raise ValueError("max_candidates must be a positive integer")
+    stats = {"regions": 0, "partitions": [], "registrations": 0, "seconds": 0.0}
+    if diagnostics is not None:
+        diagnostics.clear()
+        diagnostics.update(stats)
     points, rgb, regions = np.asarray(points, float), np.asarray(rgb), np.asarray(regions)
     if points.ndim != 2 or points.shape[1] != 3 or rgb.shape != points.shape:
         raise ValueError("points and rgb must have shape (n, 3)")
@@ -133,6 +196,9 @@ def transfer(points: np.ndarray, rgb: np.ndarray, mesh: Mesh, regions: np.ndarra
     if regions.shape != (len(mesh.F),) or regions.dtype.kind not in "iu" or (regions < 0).any():
         raise ValueError("regions must contain one nonnegative integer per face")
     ids = np.unique(regions)
+    stats["regions"] = len(ids)
+    if diagnostics is not None:
+        diagnostics["regions"] = len(ids)
     out = {int(r): {"rgb": None, "confidence": 0.0, "part": None, "reason": "no reliable match"} for r in ids}
     if not len(ids) or len(points) < 30 or not len(mesh.P):
         return out
@@ -156,58 +222,112 @@ def transfer(points: np.ndarray, rgb: np.ndarray, mesh: Mesh, regions: np.ndarra
         take = rng.choice(len(faces), min(2400, len(faces)), replace=True, p=weights / weights.sum())
         # Uniform area weighting prevents dense sculpted details biasing shape descriptors.
         samples = local.centroids[take]
-        targets.append(local)
+        # Registration sees the same area-weighted, bounded sample as scoring,
+        # instead of being biased (and slowed) by dense sculpted face details.
+        targets.append(Mesh(local.P, local.F[take]))
         target_samples.append(samples)
         target_desc.append(_descriptor(samples))
     empty = out
     best_score = -1.0
+    seen = set()
     for kind, labels in _partitions(cloud, colours, len(ids)):
         groups = [np.flatnonzero(labels == k) for k in np.unique(labels)]
         groups = [g for g in groups if len(g) >= max(30, len(cloud) * 0.004)]
         if not groups or len(groups) > 128:
             continue
+        membership = np.full(len(cloud), -1, np.int16)
+        for k, g in enumerate(sorted(groups, key=lambda g: g[0])):
+            membership[g] = k
+        key = membership.tobytes()
+        if key in seen:
+            continue
+        seen.add(key)
         full_labels = labels[cKDTree(cloud).query(normalized)[1]]
         source_groups = [np.flatnonzero(full_labels == labels[g[0]]) for g in groups]
         # Fit actual samples, not the sparse graph's voxel representatives.
-        parts = [normalized[g[rng.choice(len(g), min(len(g), 6000), replace=False)]] for g in source_groups]
+        parts = [normalized[g[rng.choice(len(g), min(len(g), 2400), replace=False)]] for g in source_groups]
         desc = [_descriptor(p) for p in parts]
         # A common scale preserves the relative sizes that distinguish similar limbs.
         if len(parts) == len(ids):
             scale = float(np.median(np.sort([d[0] for d in target_desc]) / np.sort([d[0] for d in desc])))
         else:
             scale = 1.0  # both full shapes have unit diagonal
-        quality = np.zeros((len(ids), len(parts)))
+        # Cheap descriptor score is an upper bound on the eventual fit quality.
+        upper = np.zeros((len(ids), len(parts)))
         for i, (tr, ts) in enumerate(target_desc):
             for j, (sr, ss) in enumerate(desc):
                 size_error = abs(np.log(max(sr * scale, 1e-12) / max(tr, 1e-12)))
                 shape_error = float(np.linalg.norm(ts - ss))
                 if size_error > 0.28 or shape_error > 0.32 or min(ss[:3]) < 0.08:
                     continue
-                fit = source.register(parts[j], targets[i])
-                moved = source.apply(fit["matrix"], parts[j])
-                fitted_scale = np.cbrt(np.linalg.det(np.asarray(fit["matrix"])[:3, :3]))
-                if fitted_scale <= 0 or abs(np.log(fitted_scale / scale)) > 0.28:
-                    continue
-                # A small patch can land on any surface: demand coverage in both directions.
-                forward = cKDTree(target_samples[i]).query(moved)[0]
-                backward = cKDTree(moved).query(target_samples[i])[0]
-                gap = max(float(np.quantile(forward, 0.9)), float(np.quantile(backward, 0.9))) / tr
-                quality[i, j] = np.exp(-((gap / 0.27) ** 2 + (size_error / 0.35) ** 2 + (shape_error / 0.4) ** 2))
+                upper[i, j] = np.exp(-((size_error / 0.35)**2 + (shape_error / 0.4)**2))
+        quality = np.zeros_like(upper)
+        evaluated = np.zeros_like(upper, dtype=bool)
+        counts = np.zeros(len(ids), int)
+
+        def evaluate(i, j):
+            evaluated[i, j] = True
+            counts[i] += 1
+            fit = source.register(parts[j], targets[i])
+            moved = source.apply(fit["matrix"], parts[j])
+            fitted_scale = np.cbrt(np.linalg.det(np.asarray(fit["matrix"])[:3, :3]))
+            if fitted_scale <= 0 or abs(np.log(fitted_scale / scale)) > 0.28:
+                return
+            # A small patch can land on any surface: demand coverage in both directions.
+            forward = cKDTree(target_samples[i]).query(moved)[0]
+            backward = cKDTree(moved).query(target_samples[i])[0]
+            gap = max(float(np.quantile(forward, 0.9)), float(np.quantile(backward, 0.9))) / target_desc[i][0]
+            quality[i, j] = upper[i, j] * np.exp(-(gap / 0.27)**2)
+
+        # First fit descriptor-unique parts; they can constrain the expensive
+        # shortlist of repeated parts before any of those are registered.
+        for i in range(len(ids)):
+            j = int(upper[i].argmax())
+            if _distinct(upper, i, j, 0.75):
+                evaluate(i, j)
+        rivals = np.where(evaluated, quality, upper)
+        anchors = [(i, int(j)) for i, j in zip(*np.nonzero(evaluated))
+                   if _distinct(rivals, i, j, 0.75)]
+        context = _context(parts, target_samples, anchors, scale)
+        for i, j in zip(*np.nonzero(upper)):
+            if _distinct(upper, i, j):
+                context[i, j] = 1
+        for i in range(len(ids)):
+            ranked = np.argsort(-(upper[i] * context[i]), kind="stable")
+            for j in ranked:
+                if counts[i] >= max_candidates or upper[i, j] * context[i, j] < 0.6:
+                    break
+                if not evaluated[i, j]:
+                    evaluate(i, int(j))
+        rivals = np.where(evaluated, quality, upper)
+        anchors = [(i, int(j)) for i, j in zip(*np.nonzero(evaluated))
+                   if _distinct(rivals, i, j, 0.75)]
+        context = _context(parts, target_samples, anchors, scale)
+        for i, j in zip(*np.nonzero(evaluated)):
+            if _distinct(rivals, i, j):
+                context[i, j] = 1
+        quality *= context
+        rivals = np.where(evaluated, quality, upper * context)
+        fits = int(counts.sum())
+        stats["registrations"] += fits
+        stats["partitions"].append({"kind": kind, "parts": len(parts),
+                                    "pairs": int(upper.size), "compatible_pairs": int((upper > 0).sum()),
+                                    "descriptor_candidates": int((upper >= 0.6).sum()),
+                                    "registrations": fits, "max_region_registrations": int(counts.max()),
+                                    "anchors": len(anchors)})
         # Dummy columns allow every region to abstain independently.
-        row, col = linear_sum_assignment(-np.c_[quality, np.full((len(ids), len(ids)), 0.6)])
+        row, col = linear_sum_assignment(-np.c_[rivals, np.full((len(ids), len(ids)), 0.6)])
         result = {r: dict(value) for r, value in empty.items()}
         total = 0.0
         for i, j in zip(row, col):
             if j >= len(parts):
                 continue
-            confidence = float(quality[i, j])
-            alternatives = np.delete(quality[i], j)
-            other_regions = np.delete(quality[:, j], i)
-            if ((len(alternatives) and confidence - alternatives.max() < 0.12)
-                    or (len(other_regions) and confidence - other_regions.max() < 0.12)):
-                result[int(ids[i])]["reason"] = "ambiguous source parts"
+            if not evaluated[i, j]:
+                result[int(ids[i])]["reason"] = "candidate limit; unresolved alternatives"
                 continue
-            if confidence < 0.6:
+            confidence = float(quality[i, j])
+            if not _distinct(rivals, i, j):
+                result[int(ids[i])]["reason"] = "ambiguous source parts"
                 continue
             label = int(labels[groups[j][0]])
             selected = rgb[source_groups[j]].astype(np.uint8)
@@ -220,4 +340,7 @@ def transfer(points: np.ndarray, rgb: np.ndarray, mesh: Mesh, regions: np.ndarra
             total += confidence
         if total > best_score:
             best_score, out = total, result
+    stats["seconds"] = round(perf_counter() - started, 6)
+    if diagnostics is not None:
+        diagnostics.update(stats)
     return out

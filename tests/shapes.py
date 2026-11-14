@@ -75,3 +75,38 @@ def engraved_plate(n: int = 240, gap_deg: float = 3.0) -> Mesh:
     F = np.concatenate([np.stack([p, p + n, p + 1], 1), np.stack([p + 1, p + n, p + n + 1], 1)]).astype(np.int32)
     return Mesh(P, F)
 
+
+def repeated_limbs(*, neighbours=False, symmetric=False, posed=False):
+    """Separate ellipsoids: distinctive body anchors and two identical limbs.
+
+    Height distinguishes the limbs by default. With ``neighbours`` they are at
+    the same height beside an asymmetric third anchor; ``symmetric`` removes
+    both sources of identity. Face labels record identity before any posing.
+    """
+    centers = [[0, 0, 0], [0, 0, 18], [-6, 0, 5], [6, 0, 13]]
+    radii = [[3, 3, 4], [1.6, 1.6, 1.8], [1, 1.2, 2], [1, 1.2, 2]]
+    if neighbours or symmetric:
+        centers[2][2] = centers[3][2] = 9
+    if neighbours:
+        centers.append([-7, 0, 15])
+        radii.append([0.5, 0.7, 0.8])
+    a = np.linspace(0, 2 * np.pi, 40, endpoint=False)
+    z = np.linspace(-np.pi / 2 + 0.01, np.pi / 2 - 0.01, 32)
+    unit = np.stack([np.outer(np.cos(z), np.cos(a)), np.outer(np.cos(z), np.sin(a)),
+                     np.repeat(np.sin(z)[:, None], len(a), 1)], -1).reshape(-1, 3)
+    i, j = np.meshgrid(np.arange(len(z) - 1), np.arange(len(a)), indexing="ij")
+    p, q = (i * len(a) + j).ravel(), (i * len(a) + (j + 1) % len(a)).ravel()
+    faces = np.concatenate([np.stack([p, q, p + len(a)], 1),
+                            np.stack([q, q + len(a), p + len(a)], 1)]).astype(np.int32)
+    vertices, triangles = [], []
+    for k, (center, radius) in enumerate(zip(centers, radii)):
+        local = unit * radius
+        if posed and k in (2, 3):
+            angle = np.radians(30 if k == 2 else -30)
+            turn = np.array([[np.cos(angle), 0, np.sin(angle)], [0, 1, 0],
+                             [-np.sin(angle), 0, np.cos(angle)]])
+            local = local @ turn.T + [0, 0.2, 0]
+        vertices.append(local + center)
+        triangles.append(faces + k * len(unit))
+    return Mesh(np.vstack(vertices), np.vstack(triangles)), np.repeat(np.arange(len(centers)), len(faces))
+
