@@ -47,8 +47,6 @@ def _sample(points, limit=5000):
 
 
 def _partitions(points, rgb, count):
-    # A heavily segmented target need not imply that many rigid source parts.
-    count = min(count, 32)
     n = len(points)
     tree = cKDTree(points)
     d, near = tree.query(points, k=min(13, n))
