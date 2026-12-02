@@ -45,17 +45,18 @@ untouched. Region and patch thresholds and the browser brush size are measured r
   and colour each region. Regions it finds mixed or that may contain an unused palette colour are cut finer and
   shown again. It also checks small areas that clash with their surroundings. The model receives up to three
   separate reference images, with your own references first. It then reviews its work using views with region
-  numbers and records its decisions in the project. It retries an unreadable answer once. If a review fails,
-  the job keeps the colouring. The studio shows progress and lets you cancel.
+  numbers. It can reassign colours to regions and adjust palette colours. The project records those decisions.
+  It retries an unreadable answer once. If a review fails, the job keeps the colouring. The studio shows progress
+  and lets you cancel.
 - **Palette**: colours are compared in CIELAB and reduced with a weighted clustering that lets a small distinct
   colour keep its own. You can change a colour or its name, add or merge colours and choose which one is the
   object's own (colour 1, used for unpainted triangles on export). The palette supports up to 16 colours.
   Vision-based colouring drops colours left on no triangle at the end of the job.
 - **Painting by hand.** In **Pieza**, the piece under the cursor lights up and a click fills it. The studio selects
   it when you open a coloured figure in orbit mode. Drag to turn the figure, use keys 1–9 to choose a colour, or
-  Shift + click to fill just the patch. **Mancha** fills the patch of a single colour. The brush size is a percentage
-  of the figure’s diagonal. Alt + click picks a colour. Undo keeps up to 20 changes to triangle colour assignments
-  per open project in memory.
+  Shift + click to fill just the patch. **Mancha** fills the patch of a single colour. With **Pincel**, drag to paint.
+  The brush size is a percentage of the figure’s diagonal. Alt + click picks a colour. Undo keeps up to 20 changes
+  to triangle colour assignments per open project in memory.
 - **Clean-up.** Nikias smooths colour borders and merges small patches into the colour they share the longest border
   with. The default area threshold is the square of 1.2% of the figure's diagonal. The palette shows the surface
   share and patch count for each colour.

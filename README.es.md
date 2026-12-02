@@ -45,17 +45,19 @@ se miden en proporción a la figura.
   cada región. Las regiones que encuentra mezcladas o que podrían contener un color de la paleta aún sin usar se
   cortan más fino y se vuelven a enseñar. También comprueba las zonas pequeñas que desentonan con lo que las rodea.
   El modelo recibe hasta tres imágenes de referencia por separado, con prioridad para las tuyas. Luego revisa su
-  trabajo con vistas que numeran las regiones y guarda sus decisiones en el proyecto. Si una respuesta es ilegible,
-  se pide una vez más. Si falla una revisión, se conserva el coloreado. El estudio muestra el progreso y permite cancelar.
+  trabajo con vistas que numeran las regiones. Puede reasignar colores a las regiones y ajustar los colores de la
+  paleta. El proyecto guarda esas decisiones. Si una respuesta es ilegible, se pide una vez más. Si falla una
+  revisión, se conserva el coloreado. El estudio muestra el progreso y permite cancelar.
 - **Paleta**: los colores se comparan en CIELAB y se reducen con un agrupamiento ponderado que deja a un color
   pequeño pero distinto conservar el suyo. Se puede cambiar un color o su nombre, añadir o fundir colores y elegir
   cuál es el de la pieza (el color 1, que toman los triángulos sin pintar al exportar). La paleta admite hasta 16
   colores. El coloreado con el modelo de visión quita los colores que se quedan sin triángulos al terminar.
 - **Pintar a mano.** Con **Pieza**, la pieza bajo el cursor se ilumina y un clic la pinta entera. Se selecciona al
   abrir una figura coloreada si está activo **Girar**. Arrastra para girar la figura, usa las teclas 1–9 para elegir
-  el color o pulsa Mayús + clic para rellenar solo la mancha. **Mancha** rellena la mancha de un solo color. El tamaño
-  del pincel es un porcentaje de la diagonal de la figura. Alt + clic recoge un color. Deshacer guarda en memoria
-  hasta 20 cambios en la asignación de colores a los triángulos de cada proyecto abierto.
+  el color o pulsa Mayús + clic para rellenar solo la mancha. **Mancha** rellena la mancha de un solo color. Con
+  **Pincel**, arrastra para pintar. El tamaño del pincel es un porcentaje de la diagonal de la figura. Alt + clic
+  recoge un color. Deshacer guarda en memoria hasta 20 cambios en la asignación de colores a los triángulos de
+  cada proyecto abierto.
 - **Limpieza.** Nikias suaviza los bordes y funde las manchas pequeñas con el color con el que comparten el borde
   más largo. El umbral de superficie predeterminado es el cuadrado del 1,2 % de la diagonal de la figura. La paleta
   muestra la proporción de superficie y el número de manchas de cada color.
