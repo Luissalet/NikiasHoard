@@ -1,6 +1,6 @@
 # Nikias's Hoard
 
-Estudio de coloreado para impresión 3D multicolor: reparte unos pocos colores por una figura ya terminada y escribe los archivos que el laminador abre ya pintados. [English](README.md)
+Estudio de coloreado para impresión 3D multicolor. Colorea figuras STL terminadas y exporta archivos 3MF pintados. [English](README.md)
 
 ![Nikias's Hoard](app-icon.png)
 
@@ -8,61 +8,65 @@ Estudio de coloreado para impresión 3D multicolor: reparte unos pocos colores p
 
 El estudio de coloreado de la familia Hoard. Abre una figura de impresión terminada y de un solo color (un STL) y
 decide en cuál de unos pocos colores (cuatro por defecto) va cada triángulo, a partir de un modelo con texturas de la
-misma figura o de imágenes del personaje, que busca él mismo si la figura no trae ninguna. El resultado es el archivo
-digital: un 3MF pintado que el laminador abre con sus colores; con qué material se imprime cada uno lo decide quien lo
-imprime. La figura original se conserva. Los umbrales de regiones y manchas y el tamaño del pincel del navegador
+misma figura o de imágenes del personaje. El coloreado con un modelo de visión intenta buscar una imagen cuando el
+proyecto no tiene referencias y la búsqueda en internet está activada. El laminador abre el 3MF con sus colores.
+Quien imprime elige el material de cada color. La figura original se conserva. Los umbrales de regiones y manchas y el tamaño del pincel del navegador
 se miden en proporción a la figura.
 
 ## Qué hace
 
-- **Biblioteca**: se le indican las carpetas con las figuras. Lista cada STL agrupado por carpeta, con su foto si
-  una carpeta de fotos tiene una con el mismo nombre. Los archivos `<figura> flat.stl` y `<figura> pivot.stl` salen
-  dentro de su figura como variantes, y `<figura> base.stl` o `<figura> <algo>.stl` como sus piezas sueltas.
-- **Proyecto**: al abrir una figura suelda sus triángulos, la mide y la corta en regiones. No copia ni cambia nada en
-  la carpeta de la figura.
+- **Biblioteca.** Indica las carpetas con las figuras. La biblioteca agrupa las figuras STL por carpeta y permite
+  buscar por nombre o filtrar por colección. Omite las carpetas `Multicolor` y muestra la foto si hay una con el mismo nombre en las carpetas de fotos. Con los sufijos
+  predeterminados, `<figura> flat.stl` y `<figura> pivot.stl` son variantes. `<figura> base.stl` y las demás piezas
+  que reconoce como sueltas aparecen dentro de su figura principal.
+- **Proyecto.** Al abrir una figura, Nikias suelda sus triángulos, la mide y la corta en regiones. Guarda el proyecto
+  por separado y vuelve a abrirlo al elegir el mismo STL. Admite hasta seis millones de triángulos después del soldado.
 - **Regiones**: una figura fundida no tiene materiales, pero donde se juntan dos partes (una manga con un brazo, un
   guante con su puño, una línea grabada) la superficie se pliega hacia dentro. Esos pliegues separan las regiones.
   Un contorno grabado casi nunca cierra del todo (se desvanece al tocar otro), así que los pliegues se ensanchan hasta
-  cerrar los huecos estrechos antes de separar: la cara, cada ojo, el interior de una oreja o una cinta salen como
-  regiones propias aunque su línea tenga cortes. Dos trozos pequeños que ese cierre separa sin que haya nada grabado
-  entre ellos (el blanco de un ojo pellizcado entre el párpado y el iris) vuelven a ser una pieza. El detalle 1-5 va de partes grandes a cada línea grabada (4 por
-  defecto). Las regiones son lo que recibe color, del modelo o de un clic.
+  cerrar los huecos estrechos antes de cortar. Así pueden separarse zonas como un ojo o una cinta aunque su
+  contorno grabado tenga cortes. Las regiones pequeñas cuyo borde común apenas está marcado pueden volver a
+  unirse. El control de detalle (1–5, 4 por defecto) permite volver a cortar las regiones conservando la pintura
+  de los triángulos.
 - **Color desde un modelo con texturas.** Añade un OBJ, GLB, glTF o DAE. Las referencias FBX y `.blend` usan un conversor local que conserva la pose guardada. Nikias alinea el modelo con la figura y mide el encaje. Toma muestras de color
   de la textura cerca de cada triángulo, las reduce a la paleta de impresión e indica si la paleta cubre los
-  colores dominantes de la referencia. El modo automático usa la transferencia directa cuando el modelo encaja
-  y recurre al modelo de visión en los demás casos.
-- **Referencias del personaje.** Suelta, pega o selecciona imágenes de tus carpetas. Usa **Buscar imagen del personaje**
-  para buscar por nombre y colección. Según la colección, la búsqueda usa ilustraciones oficiales, la imagen
-  principal de la wiki de la colección o una enciclopedia. El resultado conserva el enlace a su página de origen
-  y se puede quitar. El coloreado automático busca una imagen si faltan referencias y la opción está activada en Ajustes.
+  colores dominantes de la referencia. **Colorear** usa la transferencia directa cuando un modelo encaja y recurre
+  al modelo de visión en los demás casos. El botón se activa al añadir una referencia.
+- **Referencias del personaje.** Suelta, pega o sube imágenes. **Buscar por nombre** encuentra modelos e imágenes
+  en tus carpetas de referencias. **Añadir por ruta** admite un modelo, una imagen o una carpeta. **Buscar imagen del personaje** busca en internet
+  por el nombre y la colección de la figura. Según la colección, usa ilustraciones oficiales, la imagen principal
+  de la wiki de la colección o una enciclopedia. El proyecto conserva la URL de origen y puedes quitar la
+  referencia. **Colorear con IA** admite indicaciones opcionales y puede empezar sin referencias cuando hay un
+  modelo de visión disponible. Si la búsqueda está activada en **Ajustes**, intenta encontrar una imagen en internet.
 - **Color dirigido por el modelo de visión**: el modelo mira las referencias, elige la paleta, escribe qué color lleva
-  cada parte del personaje (pelo, cada prenda, piel, ojos, suelas, lo que sostiene) y después ve la figura
-  región a región (la figura en arcilla con una sola región marcada, desde el lado donde más se ve, con un primer
-  plano para las pequeñas) y dice qué parte es y, por esa tabla, qué color lleva. Las regiones que encuentra mezcladas, o que
-  esconden un color que nadie recibió (los ojos dentro de una cabeza), se cortan más fino y se vuelven a preguntar.
-  Las partes pequeñas que desentonan con todo lo que las rodea (un dedo rosa en un guante blanco) se le vuelven a
-  enseñar en primer plano para que diga si son un rasgo propio o más de lo que las rodea. Las referencias le llegan
-  una a una y en grande, las tuyas antes que la buscada en internet.
-  Luego mira su propio coloreado junto a las referencias, con el número de cada región escrito encima, y corrige las
-  partes que ve mal. Lo que decidió y por qué queda en el proyecto. Una respuesta ilegible del modelo se pide otra
-  vez; si la revisión falla, se pierde la revisión y no el coloreado.
+  cada parte del personaje (pelo, cada prenda, piel, ojos, suelas, lo que sostiene) y después ve la figura en tandas
+  de hasta doce regiones. Cada recuadro muestra la figura en arcilla con una región marcada desde el lado donde
+  más se ve, con un primer plano para las regiones pequeñas. El modelo usa su tabla para identificar y colorear
+  cada región. Las regiones que encuentra mezcladas o que podrían contener un color de la paleta aún sin usar se
+  cortan más fino y se vuelven a enseñar. También comprueba las zonas pequeñas que desentonan con lo que las rodea.
+  El modelo recibe hasta tres imágenes de referencia por separado, con prioridad para las tuyas. Luego revisa su
+  trabajo con vistas que numeran las regiones y guarda sus decisiones en el proyecto. Si una respuesta es ilegible,
+  se pide una vez más. Si falla una revisión, se conserva el coloreado. El estudio muestra el progreso y permite cancelar.
 - **Paleta**: los colores se comparan en CIELAB y se reducen con un agrupamiento ponderado que deja a un color
   pequeño pero distinto conservar el suyo. Se puede cambiar un color o su nombre, añadir o fundir colores y elegir
-  cuál es el de la pieza (el color 1, el que toman los triángulos sin pintar). Un color que no acaba en ninguna cara
-  se quita.
-- **Pintar a mano**: con «Pieza» (la herramienta con la que se abre una figura ya coloreada) la pieza bajo el cursor
-  se ilumina y un clic la pinta entera con el color activo; arrastrar sigue girando la figura, las teclas 1-9 eligen
-  color y Mayús + clic pinta solo la mancha. «Mancha» rellena la mancha de un solo color bajo el cursor, o se arrastra un
-  pincel cuyo tamaño es un porcentaje del de la figura; Alt + clic coge un color; se deshacen los últimos 20 cambios.
-- **Limpieza**: los bordes entre colores se enderezan y las manchas más estrechas que un porcentaje del tamaño de la
-  figura (1,2 % por defecto) se funden con los colores que las rodean. Cada color muestra su parte de la superficie
-  y sus manchas.
-- **Vistas**: color, regiones y arcilla, en la vista 3D y como imágenes desde cualquier lado o
-  ampliadas sobre un punto (sombreadas con la geometría, así que las líneas grabadas se ven como se imprimirán).
+  cuál es el de la pieza (el color 1, que toman los triángulos sin pintar al exportar). La paleta admite hasta 16
+  colores. El coloreado con el modelo de visión quita los colores que se quedan sin triángulos al terminar.
+- **Pintar a mano.** Con **Pieza**, la pieza bajo el cursor se ilumina y un clic la pinta entera. Se selecciona al
+  abrir una figura coloreada si está activo **Girar**. Arrastra para girar la figura, usa las teclas 1–9 para elegir
+  el color o pulsa Mayús + clic para rellenar solo la mancha. **Mancha** rellena la mancha de un solo color. El tamaño
+  del pincel es un porcentaje de la diagonal de la figura. Alt + clic recoge un color. Deshacer guarda en memoria
+  hasta 20 cambios en la asignación de colores a los triángulos de cada proyecto abierto.
+- **Limpieza.** Nikias suaviza los bordes y funde las manchas pequeñas con el color con el que comparten el borde
+  más largo. El umbral de superficie predeterminado es el cuadrado del 1,2 % de la diagonal de la figura. La paleta
+  muestra la proporción de superficie y el número de manchas de cada color.
+- **Vistas.** La vista 3D muestra colores, regiones o arcilla. La herramienta `figure_look` también puede generar
+  imágenes desde vistas fijas o de un detalle, comparar arcilla y color, mostrar los colores anteriores a la reducción
+  de paleta o mostrar las referencias.
 - **Exportación.** Genera un 3MF pintado (`bambu` o `prusa`), un 3MF pintado para laminar con perfiles externos
   (`orca`), un 3MF de color estándar (`color`), un OBJ con un material por color o una superficie STL por color.
   La exportación incluye la paleta en texto. Las variantes flat y pivot que encajan con la figura pueden heredar
-  sus colores. Los archivos se guardan en `Multicolor` junto a la figura o en la carpeta configurada.
+  sus colores. Los archivos se guardan en `Multicolor` junto a la figura o en una subcarpeta de su colección
+  dentro de la carpeta de exportación configurada.
 - **Mallas separadas por color.** La exportación 3MF puede guardar una malla por color como objetos (`parts`),
   piezas de un objeto (`parts-bambu`) o volúmenes de un objeto (`parts-prusa`). El color con más superficie forma
   el núcleo. Los demás colores forman capas exteriores de grosor configurable, que se reducen en zonas finas.
@@ -71,8 +75,10 @@ se miden en proporción a la figura.
 - **Imprimibilidad**: se comprueba si la figura tiene aristas abiertas, aristas compartidas por más de dos caras,
   caras con la normal al revés, piezas con las normales hacia dentro, caras repetidas o sin área y motas, y se
   listan sus piezas sueltas con las que quedarían en el aire. Por defecto, al exportar los sólidos se repara la superficie
-  (se quitan caras repetidas, sin área y motas, se orienta cada pieza hacia fuera y se cierran los bordes abiertos).
-  Cada pieza suelta (una base, unas gafas) se puede escribir también como un STL propio apoyado en la plataforma.
+  (se quitan caras repetidas, sin área y motas, se corrige la orientación de las superficies exteriores invertidas
+  y se cierran los contornos abiertos que se reconocen). El diálogo de exportación permite ver el informe de
+  reparación antes de escribir archivos. Si la malla principal tiene varias piezas separadas de al menos
+  20 triángulos, **Exportar** también puede guardar cada una como un STL apoyado en la plataforma.
 
 ## Conexión con Faustus y Hoard Hub
 
@@ -80,8 +86,8 @@ El relevo de producción parte de una malla cerrada y genera un 3MF coloreado. P
 usa `result_export` con `formats=["orca"]` e indica al laminador los perfiles de filamento en el orden de la paleta.
 
 `faustus-plugin.json` (id `nikias`) registra la app como plugin de Faustus: Hoard Hub la arranca cuando hace falta en
-el puerto 5252 y comprueba `/api/health`. Lo mismo que hacen los botones está disponible para los asistentes por MCP
-(`mcp_server.py`, stdio); `figure_look` y `source_look` devuelven imágenes.
+el puerto 5252 por defecto y comprueba `GET /api/health`. El estudio y el puente MCP por stdio
+(`mcp_server.py`) comparten el catálogo de herramientas. `figure_look` y `source_look` devuelven imágenes por MCP.
 
 | Grupo | Herramientas |
 | --- | --- |
@@ -91,29 +97,44 @@ el puerto 5252 y comprueba `/api/health`. Lo mismo que hacen los botones está d
 | Paleta y pintura | `palette_set`, `paint`, `paint_undo`, `clean` |
 | Vistas y archivos | `figure_look`, `result_export`, `print_check` |
 | Ajustes | `settings_get`, `settings_set` |
+| Skills, cuando están disponibles en la estantería | `skills_list`, `skill_read`, `skills_refresh`, `skills_library`, `skills_assign` |
 
-Nikias toma además de la biblioteca de skills de la familia los procedimientos que su trabajo necesita y se los da a
-los agentes que se conectan (botón «Skills»).
+El botón **Skills** abre la estantería de procedimientos de la aplicación, que vienen de la biblioteca de la familia.
+Los agentes pueden leer los procedimientos disponibles por MCP, también como prompts. El icono de Faustus abre
+el panel compartido del asistente cuando está activado.
+
+Para integrar por HTTP, usa `GET /api/agent/tools` para consultar los esquemas y `POST /api/agent/call` con
+el token de la aplicación para llamar a una herramienta. La aplicación también ofrece `GET /api/status`,
+subida de imágenes de referencia y descarga de 3MF. Las rutas y los ajustes del puente se describen en
+[FAUSTUS.md](FAUSTUS.md#can).
 
 ## Arrancar
 
-```
+Usa Python 3.11 o posterior. Ejecuta estos comandos desde la carpeta del proyecto en Windows.
+
+```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python -m nikias_hoard
 ```
 
-Escucha en http://127.0.0.1:5252. Los datos viven en `data/` (`NIKIAS_DATA_DIR` para moverlos). Las carpetas de
-figuras, referencias y fotos se indican en Ajustes. Para referencias FBX y `.blend`, Nikias busca un conversor local.
-Indica la ruta de su ejecutable en Ajustes si hace falta. Hoard Link proporciona el modelo de visión de la familia.
-En Ajustes también puedes indicar la dirección de otra API de chat compatible. Consulta [FAUSTUS.md](FAUSTUS.md)
-para ver los detalles de configuración.
-Ejecuta las pruebas con `python -m pytest`.
+Abre http://127.0.0.1:5252 por defecto. Si el puerto preferido está ocupado, usa la URL que aparece al arrancar.
+Configura el puerto con `--port` o `NIKIAS_PORT` y cambia la carpeta de datos `data/` con `--data-dir` o
+`NIKIAS_DATA_DIR`. Usa `--browser` para abrir el estudio al arrancar. La interfaz del estudio está en castellano.
+
+Indica las carpetas de figuras, referencias y fotos en **Ajustes**. Las referencias FBX y `.blend` necesitan el
+conversor local opcional. Indica la ruta de su ejecutable en **Ajustes** o usa `NIKIAS_BLENDER` (`BLENDER`
+si `NIKIAS_BLENDER` no está definida). Hoard Link resuelve el modelo de visión de la familia por defecto. En **Ajustes**
+puedes indicar una API de chat compatible y su modelo. Los ajustes de integración se describen en
+[FAUSTUS.md](FAUSTUS.md#can).
+
+Instala el extra `dev` con `.venv\Scripts\python -m pip install -e ".[dev]"` y ejecuta las pruebas con
+`.venv\Scripts\python -m pytest`.
 
 ## Límites
 
 - El color va por triángulo: el borde entre dos colores sigue los triángulos de la figura, así que es tan fino como
-  la malla. En esculpidos densos es más fino que una boquilla.
+  la malla.
 - La transferencia directa está pensada para un modelo con texturas que encaje con la figura en la misma pose.
   Un modelo en otra pose puede servir de referencia visual.
 - El modelo de visión decide por regiones. Un cambio de color que ningún pliegue ni línea grabada marca (un dibujo
@@ -121,9 +142,10 @@ Ejecuta las pruebas con `python -m pytest`.
 - El 3MF pintado asigna un número de color a cada triángulo. Elige los perfiles de filamento correspondientes en
   el laminador con la paleta exportada. Los formatos de sólidos separados usan un núcleo de un solo color y capas
   exteriores coloreadas.
-- La imagen que se busca en internet es la principal de la página con el nombre de la figura: si el nombre del archivo
-  no es el del personaje, puede traer otra cosa; se ve en Referencias y se quita.
-- El modelo de visión tarda varios minutos por figura (una pregunta por cada docena de regiones más las revisiones).
+- La búsqueda en internet usa el nombre y la colección de la figura. Comprueba la imagen en **Referencias** y
+  quítala si muestra a otro personaje.
+- El coloreado con el modelo de visión requiere varias peticiones. El tiempo depende de la cantidad de regiones,
+  las rondas de revisión y lo que tarde en responder el modelo.
 
 ## Dónde está cada cosa
 
@@ -137,7 +159,8 @@ Ejecuta las pruebas con `python -m pytest`.
   `agent_tools.py` (el catálogo), `api/` (rutas), `static/` (el estudio), `store.py` (proyectos en disco).
 - Datos: `data/settings.json`, `data/projects/<id>/` (`project.json`, malla soldada, regiones, colores, imágenes de
   referencia), `data/mcp-token`.
-- Tests: `tests/test_engine.py`, `tests/test_app.py`.
+- `tests/` incluye pruebas del motor y de HTTP, además de búsqueda de referencias, imprimibilidad, exportación,
+  lectura de 3MF y poses.
 
 ## Licencia
 

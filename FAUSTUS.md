@@ -10,7 +10,18 @@ return MCP images). Connector preset: its own `faustus-plugin.json`.
   The closed-mesh handoff points to `studio-nikias-print-color`. The shelf also carries the general asset and
   verification skills and fills spare slots by the `3d` and `print` tags, up to six skills. They are copied
   to `data/skills/`, appended to the agent instructions, served by the skills tools of the agent router and
-  shown on the page behind the "Skills" button.
+  shown on the page behind the "Skills" button. When the shelf has skills, the agent catalogue adds
+  `skills_list`, `skill_read`, `skills_refresh`, `skills_library` and `skills_assign`. Available procedures
+  also appear in MCP as `skill-<slug>` prompts.
+- HTTP integration. `GET /api/health` identifies the service, and `GET /api/status` reports its status.
+  `GET /api/agent/tools` lists tool schemas and instructions. `POST /api/agent/call` takes `name` and `arguments`
+  and requires the app's bearer token. `POST /api/projects/{pid}/sources/upload?name=...` accepts a raw image body.
+  `GET /api/projects/{pid}/look.png` renders a view and `GET /api/projects/{pid}/sources/{sid}.png` renders a
+  reference. `GET /api/library/photo?name=...` serves a library thumbnail.
+- Bridge and launch settings. Set `NIKIAS_URL` to point the stdio bridge at a local HTTP server.
+  `NIKIAS_TOKEN` supplies the app token directly and `NIKIAS_TOKEN_FILE` overrides its file path. Set
+  `NIKIAS_BRIDGE_AUTOSTART=0` to disable the bridge's own app launch. The app accepts `--host` (loopback by
+  default) and `NIKIAS_ALLOWED_HOSTS` for additional allowed host names. For an exact port, use `PORT_STRICT=1`.
 - Library (`library_scan`): walks `library_dirs` for STL files, grouped by folder (`group` is the path inside the
   library folder). `<name> <suffix>.stl` with a suffix of `variant_suffixes` (flat, pivot) is a variant of `<name>`;
   with one of `part_suffixes` (base), or any other `<name> <words>.stl` that has no variants of its own, a loose
@@ -28,8 +39,8 @@ return MCP images). Connector preset: its own `faustus-plugin.json`.
   has under half its length on a fold become one when together they stay under 1.5 % of the surface, regions under a share of the
   surface join the neighbour they share the longest border with, and the count is capped by `max_regions` (150).
   `detail` 1-5 (default 4) sets distance, threshold, smallest share and gap. Every size is a share of the figure, so
-  the same figure at another scale cuts identically. Without arguments it
-  lists the regions with their share, centre, height and current colour. Recutting keeps the paint.
+  the thresholds scale with the figure. Without a new detail level or region cap, the tool lists the
+  regions with their share, centre, height and current colour. Recutting keeps the paint.
 - References (`source_find`, `source_fetch`, `source_add`, `source_remove`, `source_look`): `source_add` takes a picture (kept as a
   PNG of at most 1400 px), a textured model or a folder (its best model, else up to 8 pictures); the page also takes
   dropped, pasted and uploaded pictures (`POST /api/projects/<id>/sources/upload`). A model (OBJ+MTL, GLB/glTF, DAE;
@@ -43,7 +54,8 @@ return MCP images). Connector preset: its own `faustus-plugin.json`.
   that title, following redirects, then its search; anything else asks the encyclopedia's search. The lead picture is
   downloaded (with the wiki as referer) and kept as an image source with `web: true` and the page as `path`.
 - Colouring (`color_start`, `job_status`, `job_cancel`), one job per project in a background worker:
-  - `mode: model`: each face takes the commonest colour among its 4 nearest samples of the model, the colours are
+  - `mode: model` can explicitly transfer from a selected textured model, or from the best-fitting model when
+    none is selected. Each face takes the commonest colour among its 4 nearest samples of the model, the colours are
     reduced to `colors` (CIELAB k-means on colour bins with dampened weights, `accent`), borders are smoothed and
     small patches absorbed. The result reports the fit, how many colours the texture asks for and the share of
     faces far from the model. `palette_set count` chooses the colours again from the stored face colours.
@@ -57,32 +69,34 @@ return MCP images). Connector preset: its own `faustus-plugin.json`.
     again in close-up; small regions (under 1.2 % of the surface) whose border is 80 % or more with one other colour
     get a second look in close-up (feature of its own, or part of what surrounds it); then it reviews the coloured figure, plain and with region numbers (`rounds`, default
     `director_rounds`) and names the parts to change; colours left on no face are dropped. An answer that is not JSON
-    is asked for once more; a failed review, idle-colour question or close-up is logged and skipped. `wish` is passed to every question. The log is `project.director`.
+    is asked for once more. A failed review ends the review rounds and lets the job keep the colouring.
+    `wish` gives the model optional colouring instructions. The log is `project.director`.
   - `mode: auto`: model when a source is `good`, else ai.
 - Palette (`palette_set`): edit colours by position (hex, name), add colours, `count` (merge the most alike or add
   spare colours; from a model, re-reduce), `merge [keep, remove]`, `base` (swap with index 0). Up to 16 colours.
   Colours are not matched to materials: the app writes the digital file only.
 - Paint (`paint`, `paint_undo`, `clean`): fill regions, the same-colour patch around faces, brush spots (points,
   radius in the figure's units, optional normals so the back of a thin part is not painted) or everything; `only_unset` limits it to
-  faces without colour. 20 undo steps in memory per open project. `clean` smooths borders and absorbs patches whose area is under the
+  faces without colour for region, brush and whole-figure fills. Undo stores 20 changes to face colour assignments
+  in memory per open project. `clean` smooths borders and absorbs patches whose area is under the
   square of `min_patch` % of the figure's diagonal (1.2 by default).
 - Pictures (`figure_look`): `what` color, regions (numbered), clay, model (colours before reducing),
   compare (clay next to colour), sources; a named view, several views in a grid, `yaw`/`pitch`, or a close-up
   `region` [x, y, z, radius]. Rendered on the CPU by sampling the surface; back faces are culled on closed figures.
 - Export (`result_export`): `bambu` (3MF laid out as Bambu Studio and OrcaSlicer save a project: the object as a
-  component, its mesh in `3D/Objects/object_1.model` with `paint_color` per triangle, `Metadata/model_settings.config`;
-  opened in OrcaSlicer 2.3.1), `prusa` (3MF with
-  `slic3rpe:mmu_segmentation`), `color` (3MF materials extension colour group), `obj` (OBJ + MTL), `stl` (one STL of
+  component, its mesh in `3D/Objects/object_1.model` with `paint_color` per triangle, `Metadata/model_settings.config`),
+  `orca` (native triangle painting with external filament presets), `prusa` (3MF with `slic3rpe:mmu_segmentation`), `color` (3MF materials extension colour group), `obj` (OBJ + MTL), `stl` (one STL of
   open surfaces per colour), plus `<figure> colores.txt`. Palette index 0 is colour 1 and carries no tag. The figure
   stands on the plate. Variants are read, each face takes the colour of the nearest face of
   the figure, faces the cut created take the colour around them. Default folder: `Multicolor` next to the figure, or
-  `export_dir/<group>`. `GET /api/projects/<id>/download/<bambu|prusa|color|parts|parts-bambu|parts-prusa>` sends one file to the browser.
+  `export_dir/<group>`. `GET /api/projects/{pid}/download/{fmt}` generates and returns a single 3MF for the
+  main figure. Supported values are `bambu`, `orca`, `prusa`, `color`, `parts`, `parts-bambu` and `parts-prusa`.
 - One solid per colour (`result_export` formats `parts`, `parts-bambu`, `parts-prusa`; `engine/solids.py`,
   `engine/export_parts.py`): the core is the colour with most surface (`core` = its palette index + 1 in the report);
   every other colour is a skin made of its faces, the same faces moved inwards along the surface normal by `skin_depth`
-  (setting or argument, % of the figure's diagonal, default 2; per point as deep as fits without reaching another
-  surface, down to a fifth) and a wall along every edge where its patch ends. Walls are shared, so the solids fill
-  the figure exactly and do not overlap; each solid is checked closed and reported (`printability[].solids[].closed`).
+  (setting or argument, % of the figure's diagonal, default 2). Nearby surfaces can reduce it to one fifth of
+  the requested depth. A wall closes each edge where the patch ends. The core and skins share the
+  internal walls. The export reports whether each mesh is closed (`printability[].solids[].closed`).
   `parts` is plain 3MF (a mesh object per colour with its colour as base material, one assembly object);
   `parts-bambu` is the layout Bambu Studio / OrcaSlicer save for an object with parts, each part with `extruder` =
   palette index + 1; `parts-prusa` is one object whose volumes are the solids, each with its extruder. Files
@@ -97,9 +111,10 @@ return MCP images). Connector preset: its own `faustus-plugin.json`.
   With `repair` it also says what the repair leaves, without writing. The export repairs the surface first (setting
   `repair`, on by default; only for the parts files, the other formats are written from the figure as it is): drops
   empty and repeated faces and dust, makes the faces of every shell agree, turns inside-out shells round (a shell
-  inside another stays: a cavity), and closes every open rim with a fan around its centre, the new faces taking the
-  commonest colour around. Nothing is written back to the project. `split` writes every separate piece of the
-  figure as `<name> pieza N.stl` standing on z = 0 (only when it has more than one).
+  inside another stays: a cavity), and closes recognised open boundary loops with a fan around each centre,
+  using the commonest colour on its rim.
+  This leaves the stored project mesh unchanged. When the main figure has multiple separate pieces of at least
+  20 triangles, `split` writes each of them as `<name> pieza N.stl` standing on z = 0.
 - Studio (`static/`): library with photos and collection filter, projects, 3-D view with one colour per face, view
   modes, tools (orbit; piece bucket with the piece under the cursor lit, click fills and drag still orbits, Shift +
   click for the patch; patch bucket; brush sized in % of the figure; keys 1-9 choose the colour; Alt + click picker; undo), palette card,
@@ -109,19 +124,15 @@ return MCP images). Connector preset: its own `faustus-plugin.json`.
 
 ## Cannot
 
-- Pass colours from a textured model in a different pose than the figure: such a model is only a reference picture.
-  `engine/pose.py` (`transfer`: parts of the model matched to regions by shape and size, each fitted on its own,
-  abstaining when a match is not clear) exists and is tested on built shapes, but nothing calls it yet: it cannot
-  tell two alike parts apart and has not been tried on real figures.
+- Transfer colours by matching parts across different poses. Automatic mode uses a poorly fitting model
+  as a visual reference for vision-based colouring. `engine/pose.py` has a part-matching routine exercised
+  by synthetic tests and currently unused by the app.
 - Find a colour border that no fold marks (a pattern on a smooth surface): that needs the brush or a fitting model.
 - Split triangles along a colour border: borders follow the mesh's own triangles.
-- Carry material presets inside the 3MF (`export.write_3mf(project=True)` keeps an attempt OrcaSlicer rejects). The
-  PrusaSlicer and standard-colour files have not been opened in their programs.
+- Bundle filament presets in painted 3MF. Supply the slicer's presets separately in palette order.
 - Cut the solids deeper than the skin: the inside is one colour. Add a figure's loose pieces to the same 3MF (they
   are written as separate STL files with `split`). Close a large, curved hole faithfully: a rim is closed with a fan
   around its centre, which suits flat bottoms and small holes and is only watertight, not sculpted, elsewhere.
-- Say how the slicers read the `extruder` of each part: the parts files were read back by 3MF libraries and OrcaSlicer
-  2.3.1 loads their parts, but they have not been opened in the slicers' windows or sliced.
 - Choose between several web pictures of a character (it takes the lead one of the page), or read reference models
   inside archives.
 - Keep undo steps after the app restarts.

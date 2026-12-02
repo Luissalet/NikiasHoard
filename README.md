@@ -1,6 +1,6 @@
 # Nikias's Hoard
 
-Colouring studio for multi-colour 3D printing: gives a finished print figure a few colours and writes the files a slicer opens already painted. [Español](README.es.md)
+Colouring studio for multi-colour 3D printing. It colours finished STL figures and exports painted 3MF files. [Español](README.es.md)
 
 ![Nikias's Hoard](app-icon.png)
 
@@ -8,57 +8,63 @@ Colouring studio for multi-colour 3D printing: gives a finished print figure a f
 
 Colouring studio of the Hoard family. It opens a finished, single-colour print figure (an STL sculpt) and decides which
 of a few colours (four by default) every triangle takes, from a textured model of the same figure or from pictures of
-the character, which it looks up by itself when the figure brings none. The result is the digital file: a painted 3MF
+the character. Vision-based colouring tries to look up a picture when the project has no references and web lookup
+is enabled. The result is a painted 3MF
 the slicer opens with its colours. The person printing chooses the material for each colour. The figure itself is
 untouched. Region and patch thresholds and the browser brush size are measured relative to the figure.
 
 ## What it does
 
-- **Library**: point it at the folders where you keep your figures. It lists every STL grouped by folder, with its
-  picture when a photo folder has one of the same name. Files named `<figure> flat.stl` and `<figure> pivot.stl` are
-  shown inside their figure as variants, and `<figure> base.stl` or `<figure> <something>.stl` as its loose pieces.
-- **Project**: opening a figure welds its triangles, measures it and cuts it into regions. Nothing is copied or
-  changed in the figure's folder.
+- **Library.** Set the folders where you keep your figures. The library groups STL figures by folder and lets you
+  search by name or filter by collection. It skips `Multicolor` folders and shows a photo when a photo folder has one of the same name. With the default suffixes, files named
+  `<figure> flat.stl` and `<figure> pivot.stl` are variants. `<figure> base.stl` and other matching pieces appear under
+  the main figure when they belong to it.
+- **Project.** Opening a figure welds its triangles, measures it and cuts it into regions. Nikias stores the project
+  separately and reopens it when you choose the same STL again. It accepts up to six million triangles after welding.
 - **Regions**: a fused figure has no materials, but where two parts meet (a sleeve against an arm, a glove against
   its cuff, an engraved line) the surface folds inwards. Those folds separate the regions. An engraved outline
   rarely closes all the way round (it fades where it meets another), so the folds are widened until narrow gaps shut
-  before they separate: the face, each eye, the inside of an ear or a headband come out as regions of their own even
-  when their line has breaks. Two small pieces that this closing separates with nothing engraved between them (the
-  white of an eye pinched between its lid and its iris) become one piece again. Detail 1-5 goes from big parts to every engraved line (4 by default). Regions are what
-  gets a colour, by the model or by a click.
+  before segmentation. This can separate areas such as an eye or a headband even when the engraved outline has
+  breaks. Small regions with a mostly unmarked shared border can merge again. The detail control (1–5, default 4)
+  lets you recut regions while keeping the paint on the triangles.
 - **Colour from a textured model.** Add an OBJ, GLB, glTF or DAE. FBX and `.blend` references use a local converter and retain the saved pose.
   Nikias aligns the model to the figure and measures the fit. It samples nearby texture colours for each triangle,
   reduces them to the print palette and reports whether that palette covers the dominant reference colours.
-  Automatic mode uses direct transfer when the model fits and vision-based colouring otherwise.
-- **Character references.** Drop, paste or select pictures from your folders. Use **Buscar imagen del personaje**
-  to search by the figure's name and collection. Depending on the collection, the search uses official artwork,
-  the lead image on the collection's wiki or an encyclopedia. The result keeps a link to its source page and can
-  be removed. Automatic colouring searches when there are no references and this option is enabled in **Ajustes (Settings)**.
+  **Colorear** uses direct transfer when a model fits and vision-based colouring otherwise. It becomes available
+  after you add a reference.
+- **Character references.** Drop, paste or upload pictures. **Buscar por nombre** finds models and images
+  in your reference folders. **Añadir por ruta** accepts a model, image or folder. **Buscar imagen del personaje** searches the web by the
+  figure's name and collection. Depending on the collection, it uses official artwork, the lead image on the
+  collection's wiki or an encyclopedia. The project keeps the source page URL and you can remove the reference.
+  **Colorear con IA** accepts optional colouring instructions and can start without references when a vision
+  model is available. It tries a web lookup if enabled in **Ajustes**.
 - **Colour directed by the vision model**: the model looks at the references, chooses the palette, writes down which
   colour each part of the character takes (hair, each piece of clothing, skin, eyes, soles, what it holds), and is
-  then shown the figure one region at a time (the figure in clay with a single region marked, from the side where it shows
-  most, with a close-up for small ones) and says which part it is and, from that table, its colour. Regions it finds mixed,
-  or that hold a colour nobody received (eyes inside a head), are cut finer and asked again. Small parts that clash with everything around them (a pink finger on a white glove) are shown to it again in close-up,
-  to say whether each is a feature of its own or more of what surrounds it. References reach it one by one and large,
-  yours before the one looked up on the web. It then looks at its own
-  colouring next to the references, with each region's number written on it, and corrects the parts it finds wrong.
-  What it decided and why is kept in the project. An answer it cannot read is asked for once more; a review that
-  fails costs the review, not the colouring.
+  then shown the figure in batches of up to twelve regions. Each tile shows the figure in clay with one region
+  marked from the side where it shows most, with a close-up for small regions. The model uses its table to name
+  and colour each region. Regions it finds mixed or that may contain an unused palette colour are cut finer and
+  shown again. It also checks small areas that clash with their surroundings. The model receives up to three
+  separate reference images, with your own references first. It then reviews its work using views with region
+  numbers and records its decisions in the project. It retries an unreadable answer once. If a review fails,
+  the job keeps the colouring. The studio shows progress and lets you cancel.
 - **Palette**: colours are compared in CIELAB and reduced with a weighted clustering that lets a small distinct
   colour keep its own. You can change a colour or its name, add or merge colours and choose which one is the
-  object's own (colour 1, the one unpainted triangles take). A colour that ends on no face is dropped.
-- **Painting by hand**: with "Pieza" (the tool a coloured figure opens with) the piece under the cursor lights up
-  and a click fills it with the active colour; dragging still turns the figure, keys 1-9 choose the colour and
-  Shift + click fills only the patch. "Mancha" fills the single-colour patch under the cursor, or drag a brush of
-  a size set as a percentage of the figure's; Alt + click picks a colour; the last 20 changes can be undone.
-- **Clean-up**: borders between colours are straightened and patches narrower than a percentage of the figure's
-  size (1.2% by default) are merged into surrounding colours. Each colour shows its share of the surface and its patches.
-- **Views**: colour, regions and clay, in the 3-D view and as pictures from any side or zoomed on
-  a spot (shaded from the geometry, so engraved lines read as they will print).
+  object's own (colour 1, used for unpainted triangles on export). The palette supports up to 16 colours.
+  Vision-based colouring drops colours left on no triangle at the end of the job.
+- **Painting by hand.** In **Pieza**, the piece under the cursor lights up and a click fills it. The studio selects
+  it when you open a coloured figure in orbit mode. Drag to turn the figure, use keys 1–9 to choose a colour, or
+  Shift + click to fill just the patch. **Mancha** fills the patch of a single colour. The brush size is a percentage
+  of the figure’s diagonal. Alt + click picks a colour. Undo keeps up to 20 changes to triangle colour assignments
+  per open project in memory.
+- **Clean-up.** Nikias smooths colour borders and merges small patches into the colour they share the longest border
+  with. The default area threshold is the square of 1.2% of the figure's diagonal. The palette shows the surface
+  share and patch count for each colour.
+- **Views.** The 3D view shows colours, regions or clay. The `figure_look` tool can also render fixed views or a close-up,
+  compare clay and colour, show colours before palette reduction or show the references.
 - **Export.** Write painted 3MF (`bambu` or `prusa`), a painted 3MF for slicing with external presets (`orca`),
   a standard-colour 3MF (`color`), an OBJ with one material per colour, or one STL surface per colour. The export
   includes a text palette. Flat and pivot variants that align with the figure can inherit its colours. Files go
-  to `Multicolor` next to the figure or to a configured folder.
+  to `Multicolor` next to the figure, or to a collection subfolder under the configured export folder.
 - **Separate meshes by colour.** The 3MF export can write a mesh per colour as objects (`parts`), parts of one
   object (`parts-bambu`), or volumes of one object (`parts-prusa`). The colour with the largest surface area
   forms the core. The other colours form skins with an adjustable depth that tapers in thin areas.
@@ -67,8 +73,9 @@ untouched. Region and patch thresholds and the browser brush size are measured r
 - **Printability**: the figure is checked for open edges, edges shared by more than two faces, faces turned the
   wrong way, shells pointing inwards, repeated and empty faces and dust, and its loose pieces are listed with
   those that would hang in the air. By default, exporting solids repairs the surface (repeated and empty faces and
-  dust dropped, every shell made to face outwards, open rims closed). Each separate piece (a base, glasses) can also
-  be written as its own STL standing on the plate.
+  dust dropped, inverted outer shells reoriented, recognised open rims closed). The export dialog can preview
+  the repair report before writing files. When the main mesh has multiple separate pieces of at least 20
+  triangles, **Exportar** can also write each of those pieces as its own STL standing on the plate.
 
 ## Connection with Faustus and Hoard Hub
 
@@ -76,8 +83,8 @@ The production handoff takes a closed print mesh and produces a coloured 3MF. Fo
 use `result_export` with `formats=["orca"]` and give the slicer filament presets in palette order.
 
 `faustus-plugin.json` (id `nikias`) registers the app as a Faustus plugin: Hoard Hub starts it on demand on port 5252
-and checks `/api/health`. The same operations the buttons use are available to assistants through MCP
-(`mcp_server.py`, stdio); `figure_look` and `source_look` return pictures.
+by default and checks `GET /api/health`. The studio and the MCP stdio bridge (`mcp_server.py`) share the tool
+catalogue. `figure_look` and `source_look` return images through MCP.
 
 | Group | Tools |
 | --- | --- |
@@ -87,38 +94,51 @@ and checks `/api/health`. The same operations the buttons use are available to a
 | Palette and paint | `palette_set`, `paint`, `paint_undo`, `clean` |
 | Views and files | `figure_look`, `result_export`, `print_check` |
 | Settings | `settings_get`, `settings_set` |
+| Skills, when available on the shelf | `skills_list`, `skill_read`, `skills_refresh`, `skills_library`, `skills_assign` |
 
-Nikias also takes from the family's skill library the procedures its work needs and hands them to connecting agents
-(button "Skills").
+The **Skills** button opens the app's shelf of procedures from the family library. Agents can read available
+procedures via MCP, including as prompts. The Faustus icon opens the shared assistant panel when enabled.
+
+For HTTP integration, use `GET /api/agent/tools` for schemas and `POST /api/agent/call` with the app's bearer
+token to call a tool. The app also exposes `GET /api/status`, reference image upload and 3MF download.
+See [FAUSTUS.md](FAUSTUS.md#can) for the routes and bridge settings.
 
 ## Run
 
-```
+Use Python 3.11 or later. Run these commands from the project folder on Windows.
+
+```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python -m nikias_hoard
 ```
 
-It listens on http://127.0.0.1:5252. Data lives in `data/` (`NIKIAS_DATA_DIR` to move it). Set the folders with your
-figures, references and photos in **Ajustes (Settings)**. For FBX and `.blend` references, Nikias looks for a local converter.
-Use **Ajustes (Settings)** to specify the converter's executable path if needed. Hoard Link provides the family's
-default vision model. You can also set a compatible chat API endpoint there. See [FAUSTUS.md](FAUSTUS.md)
-for configuration details.
-Run the tests with `python -m pytest`.
+Open http://127.0.0.1:5252 by default. Use the URL printed at startup if the preferred port is occupied.
+Set the port with `--port` or `NIKIAS_PORT` and move data from `data/` with `--data-dir` or `NIKIAS_DATA_DIR`.
+Use `--browser` to open the studio at startup. The studio interface is in Spanish.
+
+Set the figure, reference and photo folders in **Ajustes**. FBX and `.blend` references need the optional local
+converter. Set its executable path in **Ajustes**, or use `NIKIAS_BLENDER` (`BLENDER` if `NIKIAS_BLENDER` is unset).
+Hoard Link resolves the family's vision model by default. In **Ajustes** you can supply a compatible chat API
+endpoint and model. See [FAUSTUS.md](FAUSTUS.md#can) for integration settings.
+
+Install the `dev` extra with `.venv\Scripts\python -m pip install -e ".[dev]"` and run the tests with
+`.venv\Scripts\python -m pytest`.
 
 ## Limits
 
 - Colours are per triangle: a border between two colours follows the figure's own triangles, so its sharpness is
-  that of the mesh. On dense sculpts that is finer than a nozzle.
+  that of the mesh.
 - Direct transfer is intended for a textured model that fits the figure in the same pose. A different pose can be
   used as a visual reference.
 - The vision model decides by regions. A colour change that no fold or engraved line marks (a pattern on a smooth
   surface) is not a region: it is painted with the brush or comes from a model that fits.
 - Painted 3MF assigns colour slots per triangle. Choose the matching filament presets in the slicer using the
   exported palette. The separate solid-parts formats use a single-colour core and coloured outer skins.
-- The picture looked up on the web is the lead one of the page named like the figure: when the file name is not the
-  character's, it may bring something else; it shows under Referencias and can be removed.
-- The vision model takes several minutes per figure (one question per dozen regions, plus the reviews).
+- The web search uses the figure's name and collection. Check the image under **Referencias** and remove it if it
+  shows the wrong character.
+- Vision-based colouring makes several requests to the model. Runtime varies with the number of regions,
+  review rounds and the model's response times.
 
 ## Project layout
 
@@ -126,12 +146,12 @@ Run the tests with `python -m pytest`.
   (sampling a textured model, laying it over the figure, passing colours), `palette.py` (CIELAB, reduction),
   `labels.py` (smoothing, islands, brush), `render.py` (pictures), `export.py` (3MF, OBJ, STL), `printable.py` (check and repair), `solids.py` (separation by colour), `export_parts.py` (the separate meshes as 3MF), `modelio.py` (textured
   model readers), `pose.py` (part-by-part transfer for a model in another pose; not wired in yet), `blender.py` + `blender_export.py` (FBX and `.blend`).
-- `nikias_hoard/director.py` (the vision model's direction), `llm.py` (its client).
+- `nikias_hoard/director.py` (the vision model's direction), `llm.py` (its client), `references.py` (web image lookup).
 - `nikias_hoard/services.py` (library, projects, references, jobs, palette, paint, export), `agent_tools.py` (the
   catalogue), `api/` (routes), `static/` (the studio), `store.py` (projects on disk).
 - Data: `data/settings.json`, `data/projects/<id>/` (`project.json`, welded mesh, regions, colours, reference
   pictures), `data/mcp-token`.
-- Tests: `tests/test_engine.py`, `tests/test_app.py`.
+- `tests/` includes engine and HTTP tests, plus reference lookup, printability, export, 3MF reading and pose tests.
 
 ## Licence
 
