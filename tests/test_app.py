@@ -442,3 +442,106 @@ def test_reference_colour_without_output_faces_is_reported():
     assert report[0]["source"] == "#be872d"
     assert not report[0]["retained"] and set(report[0]["reason"]) == {"en", "es"}
     assert report[1]["retained"] and report[1]["output_share"] == 1.0
+
+
+def test_restarting_a_busy_worker_keeps_colour_jobs_serial(tmp_path, monkeypatch):
+    from threading import Event
+
+    from nikias_hoard import director
+    from nikias_hoard.config import Config
+    from nikias_hoard.services import Services
+
+    svc = Services(Config(data_dir=tmp_path / "jobs"))
+    for pid in ("first", "second"):
+        svc.store.save({"id": pid, "sources": []})
+    first_started, second_started, finish_first = Event(), Event(), Event()
+
+    def color(_svc, pid, _say, _params):
+        if pid == "first":
+            first_started.set()
+            assert finish_first.wait(10)
+        else:
+            second_started.set()
+        return {"project": pid}
+
+    monkeypatch.setattr(svc.llm, "status", lambda: {"available": True})
+    monkeypatch.setattr(director, "run", color)
+    svc.start()
+    original = svc._worker
+    try:
+        first = svc.start_color("first", mode="ai")
+        assert first_started.wait(5)
+        second = svc.start_color("second", mode="ai")
+        svc.stop()
+        svc.start()
+        assert not second_started.wait(1), "the second job started while the first was still running"
+        finish_first.set()
+        assert second_started.wait(5)
+    finally:
+        finish_first.set()
+        svc.stop()
+        original.join(5)
+    assert svc.job(first["id"])["state"] == "done"
+    assert svc.job(second["id"])["state"] == "done"
+
+
+@pytest.mark.parametrize("conversion_fails", [True, False])
+def test_failed_model_import_removes_the_intermediate_mesh(client, monkeypatch, conversion_fails):
+    from nikias_hoard.engine import blender, modelio
+
+    pid = open_amy(client)["id"]
+    path = client.refs / "reference.fbx"
+    path.touch()
+
+    def convert(_exe, _source, destination):
+        destination.write_bytes(b"synthetic intermediate")
+        if conversion_fails:
+            raise OSError("conversion failed")
+
+    def read_model(_path):
+        raise ValueError("unreadable mesh")
+
+    monkeypatch.setattr(blender, "find_blender", lambda _hint: "stub")
+    monkeypatch.setattr(blender, "to_glb", convert)
+    monkeypatch.setattr(modelio, "load_model", read_model)
+    assert fails(client, "source_add", project_id=pid, path=str(path))["code"] == (
+        "failed" if conversion_fails else "invalid"
+    )
+    assert client.svc.store.get(pid)["sources"] == []
+    assert list(client.svc.store.dir(pid).glob("src_*")) == []
+
+
+def test_copilot_info_uses_published_destination_until_explicit_recheck(client, monkeypatch):
+    import httpx
+
+    from nikias_hoard.hoard_link import where
+
+    probes = []
+    origin = "http://127.0.0.1:9"
+
+    def discover(_urls, _fallback=None, *, hub=None):
+        probes.append("discovery")
+        return [origin]
+
+    def capabilities(request):
+        probes.append(str(request.url))
+        return httpx.Response(200, json={"contract_version": "1"})
+
+    async_client = httpx.AsyncClient
+    monkeypatch.setattr(where, "faustus_urls", discover)
+    monkeypatch.setattr(httpx, "AsyncClient",
+                        lambda **kwargs: async_client(transport=httpx.MockTransport(capabilities), **kwargs))
+
+    response = client.get("/api/copilot/info")
+    assert response.status_code == 200
+    assert probes == []
+    assert response.json()["destination"] == "unknown"
+    assert response.json()["settings_url"] is None
+
+    response = client.get("/api/copilot/info", params={"recheck": 1})
+    assert response.status_code == 200
+    assert response.json()["destination"] == "pc"
+    assert response.json()["settings_url"] == origin + "/studio/settings"
+    assert client.get("/api/copilot/info").json()["destination"] == "pc"
+    assert probes == ["discovery", origin + "/api/hoard-copilot/capabilities"]
+    assert "/api/copilot/info?recheck=1" in client.get("/api/copilot/launcher.js").text

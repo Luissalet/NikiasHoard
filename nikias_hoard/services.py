@@ -6,13 +6,14 @@ from __future__ import annotations
 import io
 import logging
 import os
-import queue
 import threading
 import time
 import uuid
 from collections import OrderedDict, deque
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, Optional
 
 import numpy as np
@@ -68,23 +69,30 @@ class Services:
         self.llm = ModelClient(self.settings)
         self.started = time.time()
         self.jobs: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
-        self._queue: "queue.Queue[Optional[str]]" = queue.Queue()
+        self._queue: deque[str] = deque()
         self._worker: Optional[threading.Thread] = None
+        self._worker_enabled = False
         self._lock = threading.RLock()
+        self._worker_ready = threading.Condition(self._lock)
         self._figures: "OrderedDict[str, Figure]" = OrderedDict()
         self._library: Optional[dict[str, Any]] = None
         self._reference_index: Optional[list[tuple[str, str]]] = None
 
     # ------------------------------------------------------------------ lifecycle
     def start(self) -> None:
-        if self.config.background and self._worker is None:
-            self._worker = threading.Thread(target=self._run, name="nikias-worker", daemon=True)
-            self._worker.start()
+        if self.config.background:
+            with self._worker_ready:
+                self._worker_enabled = True
+                if self._worker is None:
+                    worker = threading.Thread(target=self._run, name="nikias-worker", daemon=True)
+                    worker.start()
+                    self._worker = worker
 
     def stop(self) -> None:
-        if self._worker is not None:
-            self._queue.put(None)
-            self._worker = None
+        with self._worker_ready:
+            # Let the worker drain accepted jobs without blocking shutdown or starting a second worker on restart.
+            self._worker_enabled = False
+            self._worker_ready.notify()
 
     def health(self) -> dict[str, Any]:
         return {"projects": len(self.store.list()), "jobs_running": sum(1 for j in self.jobs.values() if j["state"] == "running")}
@@ -354,20 +362,22 @@ class Services:
         fig = self._figure(pid)
         d = self.store.dir(pid)
         sid = uuid.uuid4().hex[:8]
-        model_path = p
-        if ext in modelio.BLENDER_EXTS:
-            exe = blender.find_blender(self.settings["blender"])
-            if not exe:
-                raise NikiasError("unavailable", "Hace falta Blender para leer FBX y .blend y no lo encuentro.", "Indica su ruta en Ajustes.")
-            model_path = d / f"src_{sid}.glb"
+        with ExitStack() as temporary:
+            model_path = p
+            if ext in modelio.BLENDER_EXTS:
+                exe = blender.find_blender(self.settings["blender"])
+                if not exe:
+                    raise NikiasError("unavailable", "Hace falta Blender para leer FBX y .blend y no lo encuentro.", "Indica su ruta en Ajustes.")
+                folder = temporary.enter_context(TemporaryDirectory(prefix="nikias-model-"))
+                model_path = Path(folder) / "model.glb"
+                try:
+                    blender.to_glb(exe, p, model_path)
+                except Exception as exc:  # noqa: BLE001
+                    raise NikiasError("failed", f"Blender no pudo abrir el modelo: {exc}"[:400]) from None
             try:
-                blender.to_glb(exe, p, model_path)
+                scene = modelio.load_model(model_path)
             except Exception as exc:  # noqa: BLE001
-                raise NikiasError("failed", f"Blender no pudo abrir el modelo: {exc}"[:400]) from None
-        try:
-            scene = modelio.load_model(model_path)
-        except Exception as exc:  # noqa: BLE001
-            raise NikiasError("invalid", f"No se puede leer el modelo: {type(exc).__name__}: {exc}"[:300]) from None
+                raise NikiasError("invalid", f"No se puede leer el modelo: {type(exc).__name__}: {exc}"[:300]) from None
         pts, rgb = source.sample_scene(scene, self.settings["samples"])
         if len(pts) < 100:
             raise NikiasError("invalid", "El modelo no tiene superficie con color.")
@@ -950,7 +960,7 @@ class Services:
 
     def _enqueue(self, kind: str, pid: str, params: Optional[dict[str, Any]] = None) -> dict[str, Any]:
         self.store.get(pid)
-        with self._lock:
+        with self._worker_ready:
             for j in self.jobs.values():
                 if j["project_id"] == pid and j["state"] in ("queued", "running"):
                     raise NikiasError("busy", "Ese proyecto ya tiene un trabajo en marcha.", "Consulta job_status y espera a que acabe.")
@@ -963,18 +973,21 @@ class Services:
                 if expired is None:
                     break
                 self.jobs.pop(expired)
-        if self.config.background and self._worker is not None:
-            self._queue.put(job["id"])
-        else:
-            self._execute(job)
+            if self.config.background and self._worker is not None:
+                self._queue.append(job["id"])
+                self._worker_ready.notify()
+                return self._job_public(job)
+        self._execute(job)
         return self._job_public(job)
 
     def _run(self) -> None:
         while True:
-            job_id = self._queue.get()
-            if job_id is None:
-                return
-            job = self.jobs.get(job_id)
+            with self._worker_ready:
+                self._worker_ready.wait_for(lambda: self._queue or not self._worker_enabled)
+                if not self._queue:
+                    self._worker = None
+                    return
+                job = self.jobs.get(self._queue.popleft())
             if job is not None:
                 self._execute(job)
 
