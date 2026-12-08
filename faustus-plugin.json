@@ -109,5 +109,11 @@
       "print"
     ],
     "limit": 6
+  },
+  "x-knowledge": {
+    "writes": [],
+    "events": [
+      "nikias.export.completed"
+    ]
   }
 }
