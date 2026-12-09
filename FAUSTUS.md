@@ -148,3 +148,5 @@ return MCP images). Connector preset: its own `faustus-plugin.json`.
   `rgb.npy`, `figure.bin`, `src_<id>.png|npz|glb`), `data/thumbs/`, `data/skills/`, `data/mcp-token`.
 - Tests: `tests/test_engine.py` (engine on a figure built by code), `tests/test_app.py` (the app over HTTP with a
   stand-in for the vision model).
+
+Family addresses (wave C, 09-12-2026): `x-family.open` maps `hoard://nikias/project/<id>` (and `export`) to `/#/project/<id>`, which the page reads at start and on hash change; the open figure carries `<hoard-related>` served by `nikias_hoard/family_related.py` (question = stored name, personal scope imposed). Tests: `tests/test_family_addresses.py`.

@@ -106,6 +106,9 @@
             <option value="1">1 · partes grandes</option><option value="2">2</option><option value="3">3 · medio</option><option value="4">4</option><option value="5">5 · cada línea grabada</option>
           </select></label>
       </section>
+      <section id="related-card">
+        <hoard-related id="related" lang="es" limit="6"></hoard-related>
+      </section>
       <section class="card" id="director-card" hidden>
         <h2>Lo que decidió el modelo <small id="director-model"></small></h2>
         <div id="director-log" class="dlog"></div>
@@ -113,6 +116,7 @@
     </aside>
   </main>
   <div id="toasts" class="toasts"></div>
+  <script type="module" src="/api/family/related.js"></script>
   <script type="module" src="/app.js"></script>
 </body>
 </html>

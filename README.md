@@ -80,6 +80,8 @@ untouched. Region and patch thresholds and the browser brush size are measured r
 
 ## Connection with Faustus and Hoard Hub
 
+**Family addresses.** `faustus-plugin.json` declares `x-family.open`, so the Hub's palette and search open the exact item: `hoard://nikias/project/<id>` (and `hoard://nikias/export/<id>` for what it exported) opens the figure at `/#/project/<id>`; the page keeps that address while it is open. The open figure shows **Relacionado en la familia**: what the other Hoards hold about it (saved links, designs, posts). The server builds the question from the stored name only (plus the collection where there is one), always in the personal sphere, whatever the page sends; an unknown item asks nothing.
+
 The production handoff takes a closed print mesh and produces a coloured 3MF. For slicing through the Hub,
 use `result_export` with `formats=["orca"]` and give the slicer filament presets in palette order.
 

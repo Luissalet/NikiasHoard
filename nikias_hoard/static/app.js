@@ -255,10 +255,24 @@ async function removeProject(p) {
   if (!await confirmBox('Borrar proyecto', `Se borra el coloreado de «${p.name}». El STL y lo exportado no se tocan.`, 'Borrar', true)) return;
   try {
     await call('project_delete', { project_id: p.id });
-    if (state.project && state.project.id === p.id) { state.project = null; view.clear(); $('right').hidden = true; $('empty').hidden = false; $('project-title').textContent = ''; refreshButtons(); }
+    if (state.project && state.project.id === p.id) { state.project = null; view.clear(); $('right').hidden = true; $('empty').hidden = false; $('project-title').textContent = ''; setRoute(null); refreshButtons(); }
     loadProjects(); loadLibrary();
   } catch (err) { fail(err); }
 }
+
+// ------------------------------------------------------------------ the project's address: #/project/<id>
+const routeProject = () => { const m = /^#\/project\/([A-Za-z0-9]+)$/.exec(location.hash); return m ? m[1] : null; };
+function setRoute(id) {
+  const hash = id ? `#/project/${id}` : '';
+  if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname + location.search);
+}
+function drawRelated(p) {
+  const box = $('related');
+  if (!box) return;
+  box.setAttribute('item-title', p.name);
+  box.setAttribute('uri', `hoard://nikias/project/${p.id}`);
+}
+window.addEventListener('hashchange', () => { const id = routeProject(); if (id && (!state.project || state.project.id !== id)) openProject(id); });
 
 async function openProject(id) {
   $('loading').hidden = false; $('loading').textContent = 'Cargando la figura…';
@@ -270,6 +284,7 @@ async function setProject(p, loadMesh = false) {
   const changed = !state.project || state.project.id !== p.id;
   state.project = p;
   store('last', p.id);
+  setRoute(p.id); drawRelated(p);
   if (state.color >= p.palette.length) state.color = 0;
   $('project-title').textContent = `${p.name} · ${p.source.group}`;
   $('empty').hidden = true; $('right').hidden = false;
@@ -755,7 +770,9 @@ document.addEventListener('keydown', (ev) => {
   } catch (err) { fail(err); }
   refreshButtons();
   await loadLibrary();
-  const last = store('last');
+  const wanted = routeProject();        // an address (#/project/<id>) wins over the last project opened here
+  if (wanted) { try { await setProject(await call('project_get', { project_id: wanted }), true); } catch (err) { setRoute(null); fail(err); } }
+  const last = !state.project && store('last');
   if (last) { try { await setProject(await call('project_get', { project_id: last }), true); } catch { store('last', null); } }
   if (state.status && state.status.jobs && state.status.jobs.length) watchJob(state.status.jobs[0]);
 })();
