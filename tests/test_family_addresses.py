@@ -326,3 +326,27 @@ def test_plan_printing_uses_each_part_and_reuses_the_request(client, monkeypatch
     assert {row["line_id"] for row in parts} == {"shell0", "file0", "file1"}
     assert all(row["part_ref"]["uri"].startswith("hoard://nikias/part/") for row in parts)
     assert call(client, "project_get", project_id=project["id"])["deliveries"][0]["ref"] == result["result"]
+
+def test_family_picker_lists_compatible_files_by_project_without_local_paths(client, monkeypatch):
+    from nikias_hoard import family_actions
+
+    def remote(app, tool, args, **_):
+        assert app == "atlas"
+        if tool == "atlas_projects":
+            assert args["state"] == "active"
+            result = {"projects": [{"id": "sample", "name": "Examples"}]}
+        else:
+            assert tool == "atlas_files_search" and args["project_id"] == "sample" and args["query"] == "lamp"
+            result = {"has_more": True, "files": [
+                {"uri": "hoard://atlas/file/mesh", "relative_path": "shared/Lamp.3mf", "title": "Lamp"},
+                {"uri": "hoard://atlas/file/chart", "relative_path": "shared/Chart.png", "title": "Lamp chart"},
+            ]}
+        return {"ok": True, "result": result}
+
+    monkeypatch.setattr(family_actions.family, "call", remote)
+    assert call(client, "family_find")["projects"] == [{"uri": "hoard://atlas/project/sample", "name": "Examples"}]
+    args = {"project_uri": "hoard://atlas/project/sample", "query": "lamp"}
+    assert call(client, "family_find", **args) == {
+        "files": [{"uri": "hoard://atlas/file/mesh", "name": "Lamp.3mf", "title": "Lamp"}], "next_offset": 100}
+    assert call(client, "family_find", **args, kind="reference") == {
+        "files": [{"uri": "hoard://atlas/file/chart", "name": "Chart.png", "title": "Lamp chart"}], "next_offset": 100}

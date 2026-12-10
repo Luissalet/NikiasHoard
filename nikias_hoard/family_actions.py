@@ -16,6 +16,28 @@ if TYPE_CHECKING:
     from .services import Services
 
 
+def find_shared(project_uri: str = "", query: str = "", kind: str = "figure", offset: int = 0) -> dict[str, Any]:
+    from .services import FIGURE_EXTS, IMAGE_EXTS, MODEL_EXTS
+
+    if not project_uri:
+        result = _call("atlas", "atlas_projects", {"state": "active", "query": query})
+        return {"projects": [{"uri": f"hoard://atlas/project/{row['id']}", "name": row["name"]}
+                             for row in result.get("projects", [])]}
+    project = fam_open.parse(project_uri)
+    if not project or (project["app"], project["kind"]) != ("atlas", "project"):
+        raise NikiasError("invalid", "Elige un proyecto compartido.")
+    result = _call("atlas", "atlas_files_search", {
+        "project_id": project["id"], "query": query, "availability": "present", "limit": 100, "offset": offset,
+    })
+    formats = (*IMAGE_EXTS, *MODEL_EXTS) if kind == "reference" else (*FIGURE_EXTS, ".3mf")
+    files = []
+    for row in result.get("files", []):
+        name = Path(row.get("path") or row.get("relative_path") or row.get("name") or "").name
+        if Path(name).suffix.lower() in formats:
+            files.append({"uri": row["uri"], "name": name, "title": row.get("title") or name})
+    return {"files": files, "next_offset": offset + 100 if result.get("has_more") else None}
+
+
 def resolve_file(uri: str) -> dict[str, Any]:
     ref = fam_open.parse(uri)
     if not ref or (ref["app"], ref["kind"]) != ("atlas", "file"):

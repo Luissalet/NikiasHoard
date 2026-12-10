@@ -54,6 +54,13 @@ class MemoryPublishArgs(ProjectId):
     export_id: str | None = None
 
 
+class FamilyFindArgs(BaseModel):
+    project_uri: str = Field("", description="Shared project address. Omit to find projects.")
+    query: str = ""
+    kind: Literal["figure", "reference"] = "figure"
+    offset: int = 0
+
+
 class FamilyImportArgs(BaseModel):
     uri: str
     project_id: str | None = Field(None, description="Attach as a reference to this project. Omit to open a figure.")
@@ -277,6 +284,8 @@ TOOLS = [
          lambda s, a: family_actions.send_export(s, a.project_id, a.export_id, a.filename, a.destination), timeout_s=900),
     Tool("publish_to_memory", _d("Publish a project or export with its family address, palette and dimensions."),
          MemoryPublishArgs, ann(draft_safe=True, idempotent=True), lambda s, a: family_actions.publish(s, a.project_id, a.export_id)),
+    Tool("family_find", _d("Find shared projects or their files that can be opened as figures or references."),
+         FamilyFindArgs, ann(read_only=True), lambda s, a: family_actions.find_shared(a.project_uri, a.query, a.kind, a.offset)),
     Tool("family_import", _d("Open a shared family file as a figure, or attach a shared file to an existing project as a reference."),
          FamilyImportArgs, ann(draft_safe=True, idempotent=True), lambda s, a: family_actions.import_file(s, a.uri, a.project_id),
          timeout_s=900),

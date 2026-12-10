@@ -226,3 +226,8 @@ img.sheet { width: 100%; border-radius: 8px; border: 1px solid var(--hoard-borde
 
 .image-palette { align-items: end; flex-wrap: wrap; margin-block: 8px; }
 .image-palette input { max-width: 90px; }
+
+.family-picker-results { display: grid; gap: 6px; max-height: 36dvh; overflow-y: auto; }
+.family-picker-results .btn { flex-wrap: wrap; justify-content: flex-start; text-align: left; min-height: 44px;
+  height: auto; padding-block: 6px; white-space: normal; overflow-wrap: anywhere; }
+.family-picker-results small { flex: 0 0 100%; }

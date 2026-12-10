@@ -1360,17 +1360,98 @@ let searchTimer = null;
 $('lib-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadLibrary(), 250); });
 $('lib-group').addEventListener('change', (ev) => { state.group = ev.target.value; store('group', state.group); loadLibrary(); });
 $('lib-refresh').addEventListener('click', () => loadLibrary(true));
-async function importSharedFile(projectId = null, uri = '') {
-  if (!uri) {
-    const input = el('input', { type: 'text', class: 'input', placeholder: 'hoard://atlas/file/…' });
-    const action = await modal({ title: projectId ? tr('Añadir archivo compartido', 'Add shared file') : tr('Abrir archivo compartido', 'Open shared file'),
-      body: el('label', { class: 'field' }, tr('Dirección de familia', 'Family address'), input),
-      buttons: [{ label: tr('Cancelar', 'Cancel'), value: null },
-        { label: projectId ? tr('Añadir', 'Add') : tr('Abrir', 'Open'), value: 'use', kind: 'primary' }],
-      validate: () => input.value.trim() ? '' : tr('Escribe la dirección del archivo.', 'Enter the file address.') });
-    if (action?.value !== 'use') return;
-    uri = input.value.trim();
+async function pickSharedFile(projectId) {
+  const title = projectId ? tr('Añadir archivo compartido', 'Add shared file') : tr('Abrir archivo compartido', 'Open shared file');
+  const projects = el('select', { class: 'input', disabled: true });
+  const query = el('input', { type: 'search', class: 'input', disabled: true });
+  const status = el('p', { class: 'hint', role: 'status' });
+  const list = el('div', { class: 'family-picker-results' });
+  const address = el('input', { type: 'text', class: 'input', placeholder: 'hoard://atlas/file/…' });
+  const retry = el('button', { type: 'button', class: 'btn small', hidden: true }, tr('Reintentar', 'Retry'));
+  const more = el('button', { type: 'button', class: 'btn small', hidden: true }, tr('Más archivos', 'More files'));
+  const preferred = projectId ? state.project?.family_project?.uri : store('shared-project');
+  let dialog, chosen, timer;
+  let request = 0;
+  let nextOffset = 0;
+
+  async function find(offset = 0) {
+    const id = ++request;
+    retry.hidden = true;
+    more.hidden = true;
+    if (!offset) list.replaceChildren();
+    if (!projects.value) return;
+    status.textContent = tr('Buscando archivos…', 'Looking for files…');
+    try {
+      const result = await call('family_find', { project_uri: projects.value, query: query.value.trim(),
+        kind: projectId ? 'reference' : 'figure', offset });
+      if (id !== request || !dialog.open) return;
+      for (const file of result.files) {
+        list.append(el('button', { class: 'btn', type: 'button', onclick: () => {
+          chosen = file.uri;
+          store('shared-project', projects.value);
+          dialog.close();
+        } }, file.title, file.title === file.name ? null : el('small', {}, file.name)));
+      }
+      nextOffset = result.next_offset;
+      more.hidden = nextOffset === null;
+      status.textContent = list.childElementCount ? '' : (more.hidden
+        ? tr('No hay archivos compatibles.', 'No compatible files.')
+        : tr('Hay más archivos en este proyecto.', 'There are more files in this project.'));
+    } catch {
+      if (id !== request || !dialog.open) return;
+      status.textContent = tr('No se pudieron cargar los archivos.', 'The files could not be loaded.');
+      retry.hidden = false;
+    }
   }
+
+  async function loadProjects() {
+    retry.hidden = true;
+    status.textContent = tr('Cargando proyectos compartidos…', 'Loading shared projects…');
+    try {
+      const result = await call('family_find');
+      if (!dialog.open) return;
+      if (!result.projects.length) {
+        status.textContent = tr('No hay proyectos compartidos disponibles.', 'No shared projects available.');
+        return;
+      }
+      projects.replaceChildren(...result.projects.map((project) => el('option', { value: project.uri }, project.name)));
+      if (result.projects.some((project) => project.uri === preferred)) projects.value = preferred;
+      projects.disabled = false;
+      query.disabled = false;
+      await find();
+    } catch {
+      if (!dialog.open) return;
+      status.textContent = tr('No se pudo cargar el catálogo de archivos compartidos.', 'The shared file catalogue could not be loaded.');
+      retry.hidden = false;
+    }
+  }
+
+  projects.addEventListener('change', () => { clearTimeout(timer); find(); });
+  query.addEventListener('input', () => {
+    clearTimeout(timer);
+    request++;
+    timer = setTimeout(find, 250);
+  });
+  retry.addEventListener('click', () => projects.disabled ? loadProjects() : find());
+  more.addEventListener('click', () => find(nextOffset));
+
+  const action = await modal({ title, body: [
+    el('label', { class: 'field' }, tr('Proyecto compartido', 'Shared project'), projects),
+    el('label', { class: 'field' }, tr('Buscar archivo', 'Find file'), query),
+    status, retry, list, more,
+    el('details', {}, el('summary', {}, tr('Usar una dirección', 'Use an address')),
+      el('label', { class: 'field' }, tr('Dirección de familia', 'Family address'), address),
+      el('button', { type: 'submit', class: 'btn small', value: 'use' }, tr('Abrir por dirección', 'Open by address')))],
+    validate: () => address.value.trim() ? '' : tr('Escribe la dirección del archivo.', 'Enter the file address.'),
+    onOpen: (node) => { dialog = node; loadProjects(); }
+  });
+  clearTimeout(timer);
+  return chosen || (action?.value === 'use' ? address.value.trim() : '');
+}
+
+async function importSharedFile(projectId = null, uri = '') {
+  uri = uri || await pickSharedFile(projectId);
+  if (!uri) return;
   $('loading').textContent = tr('Abriendo archivo compartido…', 'Opening shared file…');
   $('loading').hidden = false;
   try {
