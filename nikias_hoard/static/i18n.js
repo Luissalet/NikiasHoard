@@ -4,6 +4,7 @@ export const lang = /^en(?:-|$)/i.test(requested) ? 'en' : 'es';
 export const tr = (es, en) => lang === 'en' ? en : es;
 
 const english = {
+  "Buscar proyectos": "Find projects",
   "Origen": "Origin",
   "Planificar impresión": "Plan printing",
   "Piezas de impresión": "Print parts",

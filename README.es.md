@@ -21,7 +21,7 @@ se miden en proporción a la figura.
   que reconoce como sueltas aparecen dentro de su figura principal.
 - **Importación y lotes.** Importa un STL o un 3MF pintado y conserva su paleta y pintura. Selecciona varias figuras para colorearlas juntas y revisar o reintentar cada una.
 - **Proyecto.** Al abrir una figura, Nikias suelda sus triángulos, la mide y la corta en regiones. Guarda el proyecto
-  por separado y vuelve a abrirlo al elegir el mismo STL. Admite hasta seis millones de triángulos después del soldado.
+  por separado y vuelve a abrirlo al elegir el mismo STL. Admite hasta seis millones de triángulos después del soldado. Busca proyectos por nombre o colección y vuelve a abrir una variante desde los resultados.
 - **Regiones**: una figura fundida no tiene materiales, pero donde se juntan dos partes (una manga con un brazo, un
   guante con su puño, una línea grabada) la superficie se pliega hacia dentro. Esos pliegues separan las regiones.
   Un contorno grabado casi nunca cierra del todo (se desvanece al tocar otro), así que los pliegues se ensanchan hasta
@@ -39,6 +39,7 @@ se miden en proporción a la figura.
   de la wiki de la colección o una enciclopedia. El proyecto conserva la URL de origen y puedes quitar la
   referencia. **Colorear con IA** admite indicaciones opcionales y puede empezar sin referencias cuando hay un
   modelo de visión disponible. Si la búsqueda está activada en **Ajustes**, intenta encontrar una imagen en internet.
+  Extrae una paleta a partir de una imagen y reasigna al color más parecido la pintura existente.
 - **Color dirigido por el modelo de visión**: el modelo mira las referencias, elige la paleta, escribe qué color lleva
   cada parte del personaje (pelo, cada prenda, piel, ojos, suelas, lo que sostiene) y después ve la figura en tandas
   de hasta doce regiones. Cada recuadro muestra la figura en arcilla con una región marcada desde el lado donde
@@ -88,7 +89,7 @@ se miden en proporción a la figura.
 ## Conexión con Faustus y Hoard Hub
 
 **Direcciones de familia.** El Hub puede abrir una figura, proyecto, referencia o exportación concretos. Una dirección de exportación antigua abre la última exportación cuando existe. La llegada enfoca y marca el destino. Un proyecto abierto consulta **Relacionado en la familia** a partir de su nombre y colección.
-Abre un archivo compartido como figura o añádelo como referencia. El estudio conserva su dirección de origen.
+Busca un archivo en el selector de proyectos compartidos y ábrelo como figura o referencia. El estudio conserva su dirección de origen.
 Copia la dirección de un proyecto o exportación y guarda su paleta y dimensiones en la memoria central.
 Envía un 3MF pintado a un proyecto compartido o a la biblioteca de modelos y abre la dirección devuelta desde el historial de exportaciones.
 El historial permite abrir y descargar directamente cada archivo guardado.

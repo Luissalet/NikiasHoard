@@ -21,7 +21,7 @@ untouched. Region and patch thresholds and the browser brush size are measured r
   the main figure when they belong to it.
 - **Import and batch.** Import an STL or a painted 3MF and keep editing its palette and face colours. Select several library figures, review each project and retry failures individually.
 - **Project.** Opening a figure welds its triangles, measures it and cuts it into regions. Nikias stores the project
-  separately and reopens it when you choose the same STL again. It accepts up to six million triangles after welding.
+  separately and reopens it when you choose the same STL again. It accepts up to six million triangles after welding. Search projects by name or collection, and reopen variants directly from the results.
 - **Regions**: a fused figure has no materials, but where two parts meet (a sleeve against an arm, a glove against
   its cuff, an engraved line) the surface folds inwards. Those folds separate the regions. An engraved outline
   rarely closes all the way round (it fades where it meets another), so the folds are widened until narrow gaps shut
@@ -39,6 +39,7 @@ untouched. Region and patch thresholds and the browser brush size are measured r
   collection's wiki or an encyclopedia. The project keeps the source page URL and you can remove the reference.
   **Colorear con IA** accepts optional colouring instructions and can start without references when a vision
   model is available. It tries a web lookup if enabled in **Ajustes**.
+  Use a reference image to build a palette and remap the colours already painted.
 - **Colour directed by the vision model**: the model looks at the references, chooses the palette, writes down which
   colour each part of the character takes (hair, each piece of clothing, skin, eyes, soles, what it holds), and is
   then shown the figure in batches of up to twelve regions. Each tile shows the figure in clay with one region
@@ -84,7 +85,7 @@ untouched. Region and patch thresholds and the browser brush size are measured r
 ## Connection with Faustus and Hoard Hub
 
 **Family addresses.** The Hub can open an exact library figure, project, reference or export. An old export address opens the latest export when available. Arrival focuses and marks the destination. An opened project shows **Related across the family** using the stored name and collection.
-Open a shared file as a figure or add it as a reference. The studio keeps the original family address.
+Find a shared file from the project picker and open it as a figure or add it as a reference. The studio keeps the original family address.
 Copy a project or export address and save its palette and dimensions to central memory from the studio.
 Send a painted 3MF to a shared project or the model library and open the returned address from export history.
 Export history opens and downloads the saved files directly.

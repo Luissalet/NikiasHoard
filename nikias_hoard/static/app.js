@@ -320,7 +320,7 @@ function drawLibrary(focusEntry = null) {
   const lib = state.library, list = $('lib-list'), groups = $('lib-group');
   const names = Object.keys(lib.groups).sort((a, b) => a.localeCompare(b, lang));
   const tops = [...new Set(names.flatMap((g) => { const parts = g.split('/'); return parts.map((_, i) => parts.slice(0, i + 1).join('/')); }))].sort((a, b) => a.localeCompare(b, lang));
-  groups.replaceChildren(el('option', { value: '' }, `Todas las colecciones (${nf.format(Object.values(lib.groups).reduce((a, b) => a + b, 0))})`),
+  groups.replaceChildren(el('option', { value: '' }, tr('Todas las colecciones', 'All collections') + ' (' + nf.format(Object.values(lib.groups).reduce((a, b) => a + b, 0)) + ')'),
     ...tops.map((g) => el('option', { value: g, selected: g === state.group }, `${'  '.repeat(g.split('/').length - 1)}${g.split('/').pop()}`)));
   list.replaceChildren();
   if (!lib.dirs.length && !focusEntry) {
@@ -360,6 +360,33 @@ async function openEntry(e) {
 }
 
 let projectListRequest = 0;
+let projectsLoaded = null;
+
+function drawProjects() {
+  if (!projectsLoaded) return;
+  const normal = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase(lang);
+  const words = normal($('project-search').value).trim().split(/\s+/).filter(Boolean);
+  const rows = projectsLoaded.filter((project) => {
+    const searchable = normal([project.name, project.group].filter(Boolean).join(' '));
+    return words.every((word) => searchable.includes(word));
+  });
+  const list = $('project-list');
+  if (!rows.length) {
+    list.replaceChildren(el('div', { class: 'hint' }, words.length ? tr('No hay proyectos que coincidan.', 'No matching projects.')
+      : tr('Todavía no has abierto ninguna figura.', 'You have not opened a figure yet.')));
+    return;
+  }
+  list.replaceChildren(...rows.map((p) => {
+    const caption = [p.group, p.palette.length ? p.palette.length + tr(' colores', ' colours') : tr('sin colorear', 'unpainted'),
+      p.variant ? tr('Variante', 'Variant') : p.received ? tr('Malla recibida', 'Received mesh') : ''].filter(Boolean).join(' · ');
+    return el('div', { dataset: { project: p.id }, class: 'item' + (state.project?.id === p.id ? ' active' : '') },
+      el('button', { class: 'item', type: 'button', onclick: () => openProject(p.id, { focusStudio: true }) },
+        el('span', { class: 'name' }, p.name, el('br'), el('small', {}, caption))),
+      el('button', { class: 'btn small danger', type: 'button', title: tr('Borrar el proyecto', 'Delete project'),
+        onclick: () => removeProject(p) }, '×'));
+  }));
+}
+
 async function loadProjects() {
   const request = ++projectListRequest;
   const status = $('projects-status');
@@ -369,12 +396,9 @@ async function loadProjects() {
   try {
     const { projects } = await call('project_list');
     if (request !== projectListRequest) return;
+    projectsLoaded = projects;
     status.hidden = true;
-    $('project-list').replaceChildren(...(projects.length ? projects.map((p) => el('div', { dataset: { project: p.id }, class: `item${state.project && state.project.id === p.id ? ' active' : ''}` },
-      el('button', { class: 'item', type: 'button', onclick: () => openProject(p.id) },
-        el('span', { class: 'name' }, p.name, el('br'), el('small', { text: `${p.group} · ${p.palette.length ? `${p.palette.length} colores` : 'sin colorear'}` }))),
-      el('button', { class: 'btn small danger', type: 'button', title: 'Borrar el proyecto (la figura no se toca)', onclick: () => removeProject(p) }, '×')))
-      : [el('div', { class: 'hint' }, tr('Todavía no has abierto ninguna figura.', 'You have not opened a figure yet.'))]));
+    drawProjects();
   } catch {
     if (request !== projectListRequest) return;
     status.textContent = tr('No se pudieron cargar los proyectos.', 'Projects could not be loaded.');
@@ -382,6 +406,7 @@ async function loadProjects() {
   }
 }
 $('projects-retry').addEventListener('click', loadProjects);
+$('project-search').addEventListener('input', drawProjects);
 
 async function removeProject(p) {
   if (!await confirmBox('Borrar proyecto', `Se borra el coloreado de «${p.name}». El STL y lo exportado no se tocan.`, 'Borrar', true)) return;
@@ -497,7 +522,7 @@ async function routeAddress() {
   return null;
 }
 
-async function openProject(id, { arrival = false, target, targetId, entry } = {}) {
+async function openProject(id, { arrival = false, focusStudio = false, target, targetId, entry } = {}) {
   const request = ++openRequest;
   $('address-message').hidden = true;
   $('loading').hidden = false;
@@ -524,7 +549,13 @@ async function openProject(id, { arrival = false, target, targetId, entry } = {}
       if (state.library) drawLibrary();
     }
     if (p.palette.length && state.tool === 'orbit') setTool('region');
-    if (!arrival) return;
+    if (!arrival) {
+      if (focusStudio && matchMedia('(max-width: 760px)').matches) {
+        $('studio').focus({ preventScroll: true });
+        $('studio').scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+      return;
+    }
     if (ref) {
       showRef(ref, true);
     } else if (record) {
@@ -1369,7 +1400,7 @@ async function pickSharedFile(projectId) {
   const address = el('input', { type: 'text', class: 'input', placeholder: 'hoard://atlas/file/…' });
   const retry = el('button', { type: 'button', class: 'btn small', hidden: true }, tr('Reintentar', 'Retry'));
   const more = el('button', { type: 'button', class: 'btn small', hidden: true }, tr('Más archivos', 'More files'));
-  const preferred = projectId ? state.project?.family_project?.uri : store('shared-project');
+  const preferred = (projectId ? state.project?.family_project?.uri : null) || store('shared-project');
   let dialog, chosen, timer;
   let request = 0;
   let nextOffset = 0;

@@ -373,7 +373,7 @@ class Services:
     def projects(self) -> list[dict[str, Any]]:
         return [{"id": p["id"], "uri": family_related.project_uri(p["id"]), "name": p["name"], "group": p.get("source", {}).get("group", ""), "updated": p.get("updated"),
                  "palette": [c["hex"] for c in p.get("palette", [])], "method": p.get("method", ""), "faces": p.get("mesh", {}).get("faces", 0),
-                 "received": bool(p.get("mesh_delivery"))}
+                 "received": bool(p.get("mesh_delivery")), "variant": bool(p.get("variant_of"))}
                 for p in self.store.list()]
 
     def rename_project(self, pid: str, name: str) -> dict[str, Any]:
