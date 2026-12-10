@@ -15,10 +15,10 @@ se miden en proporción a la figura.
 
 ## Qué hace
 
-Usa **Importar figura** para abrir un STL o continuar con la malla, la paleta y los colores por tri?ngulo de un 3MF pintado.
+Usa **Importar figura** para abrir un STL o continuar con la malla, la paleta y los colores por triángulo de un 3MF pintado.
 Selecciona varias figuras de la biblioteca para colorearlas en lote, revisar cada proyecto y reintentar cada fallo.
-Guarda versiones del coloreado, comp?ralas con el estado actual y recupera la paleta y la pintura juntas.
-Reutiliza la paleta de otro proyecto y reasigna las caras pintadas por color parecido o por posici?n. La exportaci?n permite indicar una altura en mil?metros y ver sus dimensiones.
+Guarda versiones del coloreado, compáralas con el estado actual y recupera la paleta y la pintura juntas.
+Reutiliza la paleta de otro proyecto y reasigna las caras pintadas por color parecido o por posición. La exportación permite indicar una altura en milímetros y ver sus dimensiones.
 
 - **Biblioteca.** Indica las carpetas con las figuras. La biblioteca agrupa las figuras STL por carpeta y permite
   buscar por nombre o filtrar por colección. Omite las carpetas `Multicolor` y muestra la foto si hay una con el mismo nombre en las carpetas de fotos. Con los sufijos
@@ -89,10 +89,10 @@ Reutiliza la paleta de otro proyecto y reasigna las caras pintadas por color par
 
 ## Conexión con Faustus y Hoard Hub
 
-**Direcciones de familia.** El Hub puede abrir una figura, proyecto, referencia o exportaci?n concretos. Una direcci?n de exportaci?n antigua abre la ?ltima exportaci?n cuando existe. La llegada enfoca y marca el destino. Un proyecto abierto consulta **Relacionado en la familia** a partir de su nombre y colecci?n.
-Abre un archivo compartido como figura o a??delo como referencia. El estudio conserva su direcci?n de origen.
-Copia la direcci?n de un proyecto o exportaci?n y guarda su paleta y dimensiones en la memoria central.
-Env?a un 3MF pintado a un proyecto compartido o a la biblioteca de modelos y abre la direcci?n devuelta desde el historial de exportaciones.
+**Direcciones de familia.** El Hub puede abrir una figura, proyecto, referencia o exportación concretos. Una dirección de exportación antigua abre la última exportación cuando existe. La llegada enfoca y marca el destino. Un proyecto abierto consulta **Relacionado en la familia** a partir de su nombre y colección.
+Abre un archivo compartido como figura o añádelo como referencia. El estudio conserva su dirección de origen.
+Copia la dirección de un proyecto o exportación y guarda su paleta y dimensiones en la memoria central.
+Envía un 3MF pintado a un proyecto compartido o a la biblioteca de modelos y abre la dirección devuelta desde el historial de exportaciones.
 
 El relevo de producción parte de una malla cerrada y genera un 3MF coloreado. Para laminar a través del Hub,
 usa `result_export` con `formats=["orca"]` e indica al laminador los perfiles de filamento en el orden de la paleta.

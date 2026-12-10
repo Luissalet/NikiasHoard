@@ -292,9 +292,9 @@ class Services:
     def _create_project(self, path: Path, name: str, mesh: meshes.Mesh, labels: np.ndarray,
                         palette: list[dict[str, Any]], split_triangles: int) -> dict[str, Any]:
         if not len(mesh.F):
-            raise NikiasError("invalid", "La figura no contiene tri?ngulos.")
+            raise NikiasError("invalid", "La figura no contiene triángulos.")
         if len(mesh.F) > MAX_FACES:
-            raise NikiasError("too_big", f"La figura tiene {len(mesh.F):,} tri?ngulos; el m?ximo es {MAX_FACES:,}.".replace(",", "."))
+            raise NikiasError("too_big", f"La figura tiene {len(mesh.F):,} triángulos; el máximo es {MAX_FACES:,}.".replace(",", "."))
         s = self.settings.get()
         entry = next((e for e in self.library()["entries"] if e["path"].lower() == str(path).lower()), None)
         pid = self.store.new_id()
@@ -589,7 +589,7 @@ class Services:
         with self._lock:
             batch = self._batches.get(batch_id)
             if batch is None:
-                raise NikiasError("not_found", "El lote ya no est? disponible.")
+                raise NikiasError("not_found", "El lote ya no está disponible.")
             return {"id": batch_id, "colors": batch["colors"], "items": [
                 {**item, "job": self._job_public(item["job"]) if item["job"] else None}
                 for item in batch["items"].values()
@@ -600,7 +600,7 @@ class Services:
             batch = self._batches.get(batch_id)
             item = batch["items"].get(figure_id) if batch else None
             if item is None:
-                raise NikiasError("not_found", "La figura ya no est? en el lote.")
+                raise NikiasError("not_found", "La figura ya no está en el lote.")
             if item["job"] and item["job"]["state"] not in ("error", "cancelled"):
                 return self.batch(batch_id)
             item.update(job=None, error="")
@@ -745,7 +745,7 @@ class Services:
             old = project["palette"]
             palette = self.store.get(source_id)["palette"]
             if not palette:
-                raise NikiasError("invalid", "El proyecto de origen todav?a no tiene una paleta.")
+                raise NikiasError("invalid", "El proyecto de origen todavía no tiene una paleta.")
             if pid == source_id:
                 return self.project(pid)
             fig = self._figure(pid)
@@ -766,13 +766,13 @@ class Services:
 
     def _version(self, pid: str, version_id: str) -> tuple[dict[str, Any], np.ndarray]:
         if not version_id.isalnum():
-            raise NikiasError("not_found", "La versi?n ya no est? disponible.")
+            raise NikiasError("not_found", "La versión ya no está disponible.")
         path = self.store.dir(pid) / "versions" / f"{version_id}.npz"
         try:
             with np.load(path) as version:
                 return json.loads(version["metadata"].item()), version["labels"]
         except FileNotFoundError:
-            raise NikiasError("not_found", "La versi?n ya no est? disponible.") from None
+            raise NikiasError("not_found", "La versión ya no está disponible.") from None
 
     def versions(self, pid: str) -> list[dict[str, Any]]:
         self.store.get(pid)

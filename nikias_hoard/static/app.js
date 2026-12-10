@@ -275,7 +275,7 @@ $('batch-select').addEventListener('click', () => {
 $('batch-start').addEventListener('click', async () => {
   const button = $('batch-start');
   button.disabled = true;
-  button.textContent = tr('Preparando lote?', 'Preparing batch?');
+  button.textContent = tr('Preparando lote…', 'Preparing batch…');
   try {
     const batch = await call('batch_start', { figure_ids: [...batchSelection], colors: Number($('batch-colors').value) || 0 });
     store('batch', batch.id);
@@ -285,7 +285,7 @@ $('batch-start').addEventListener('click', async () => {
   } catch (err) {
     fail(err);
   } finally {
-    button.textContent = tr('Colorear selecci?n', 'Colour selection');
+    button.textContent = tr('Colorear selección', 'Colour selection');
     button.disabled = !batchSelection.size;
   }
 });
@@ -302,17 +302,17 @@ async function loadLibrary(refresh = false) {
 
 function drawLibrary(focusEntry = null) {
   const lib = state.library, list = $('lib-list'), groups = $('lib-group');
-  const names = Object.keys(lib.groups).sort((a, b) => a.localeCompare(b, 'es'));
-  const tops = [...new Set(names.flatMap((g) => { const parts = g.split('/'); return parts.map((_, i) => parts.slice(0, i + 1).join('/')); }))].sort((a, b) => a.localeCompare(b, 'es'));
+  const names = Object.keys(lib.groups).sort((a, b) => a.localeCompare(b, lang));
+  const tops = [...new Set(names.flatMap((g) => { const parts = g.split('/'); return parts.map((_, i) => parts.slice(0, i + 1).join('/')); }))].sort((a, b) => a.localeCompare(b, lang));
   groups.replaceChildren(el('option', { value: '' }, `Todas las colecciones (${nf.format(Object.values(lib.groups).reduce((a, b) => a + b, 0))})`),
     ...tops.map((g) => el('option', { value: g, selected: g === state.group }, `${'  '.repeat(g.split('/').length - 1)}${g.split('/').pop()}`)));
   list.replaceChildren();
   if (!lib.dirs.length && !focusEntry) {
-    list.append(el('div', { class: 'hint' }, 'No hay carpetas de figuras. Añade la carpeta donde guardas los STL en Ajustes.'));
+    list.append(el('div', { class: 'hint' }, tr('Abre una figura o añade una carpeta de biblioteca.', 'Open a figure or add a library folder.')));
     return;
   }
   for (const m of lib.missing) list.append(el('div', { class: 'hint' }, `No encuentro la carpeta ${m}.`));
-  if (!lib.entries.length) list.append(el('div', { class: 'hint' }, 'Ninguna figura coincide.'));
+  if (!lib.entries.length) list.append(el('div', { class: 'hint' }, tr('Ninguna figura coincide.', 'No matching figures.')));
   let group = null;
   const entries = focusEntry && !lib.entries.some((e) => e.uri === focusEntry.uri) ? [focusEntry, ...lib.entries] : lib.entries;
   for (const e of entries) {
@@ -348,7 +348,7 @@ async function loadProjects() {
       el('button', { class: 'item', type: 'button', onclick: () => openProject(p.id) },
         el('span', { class: 'name' }, p.name, el('br'), el('small', { text: `${p.group} · ${p.palette.length ? `${p.palette.length} colores` : 'sin colorear'}` }))),
       el('button', { class: 'btn small danger', type: 'button', title: 'Borrar el proyecto (la figura no se toca)', onclick: () => removeProject(p) }, '×')))
-      : [el('div', { class: 'hint' }, 'Todavía no has abierto ninguna figura.')]));
+      : [el('div', { class: 'hint' }, tr('Todavía no has abierto ninguna figura.', 'You have not opened a figure yet.'))]));
   } catch (err) { fail(err); }
 }
 
@@ -489,7 +489,7 @@ async function openProject(id, { arrival = false, target, targetId, entry } = {}
       showRef(ref, true);
     } else if (record) {
       $('export-history').open = true;
-      markArrival(document.getElementById('export-' + record.uri.split('/').pop()), p.name + ' ? ' + fmtDate(record.when));
+      markArrival(document.getElementById('export-' + record.uri.split('/').pop()), p.name + ' · ' + fmtDate(record.when));
     } else markArrival($('studio'), p.name);
   } catch (err) {
     if (request !== openRequest) return;
@@ -545,7 +545,7 @@ related.addEventListener('hoard-related-state', (event) => {
         onclick: (event) => {
           event.stopPropagation();
           importSharedFile(state.project?.id, uri);
-        } }, tr('A?adir como referencia', 'Add as reference')));
+        } }, tr('Añadir como referencia', 'Add as reference')));
     }
   }
 });
@@ -574,12 +574,12 @@ async function setProject(p) {
   drawRelated(p);
   if (state.color >= p.palette.length) state.color = 0;
   $('layout').classList.add('has-project');
-  $('project-title').textContent = [p.name, p.source.group].filter(Boolean).join(' ? ');
+  $('project-title').textContent = [p.name, p.source.group].filter(Boolean).join(' · ');
   $('project-actions').hidden = false;
   $('memory-publish').hidden = !!p.private;
   const origin = $('family-origin');
   origin.hidden = !p.source.origin?.uri;
-  origin.replaceChildren(p.source.origin?.uri ? tr('Archivo de origen ? ', 'Source file ? ') + p.source.origin.uri : '');
+  origin.replaceChildren(p.source.origin?.uri ? tr('Archivo de origen · ', 'Source file · ') + p.source.origin.uri : '');
   $('empty').hidden = true;
   $('right').hidden = false;
   repaint();
@@ -607,10 +607,10 @@ async function publishToMemory(button, pid, exportId) {
 async function copyAddress(uri) {
   try {
     await navigator.clipboard.writeText(uri);
-    toast(tr('Direcci?n copiada.', 'Address copied.'), 'ok');
+    toast(tr('Dirección copiada.', 'Address copied.'), 'ok');
   } catch {
     const input = el('input', { class: 'input', value: uri, readonly: true });
-    await modal({ title: tr('Copiar direcci?n', 'Copy address'), body: input, onOpen: () => input.select() });
+    await modal({ title: tr('Copiar dirección', 'Copy address'), body: input, onOpen: () => input.select() });
   }
 }
 
@@ -623,22 +623,22 @@ async function sendExport(pid, record, button) {
   const target = el('select', { class: 'input' },
     el('option', { value: 'shared' }, tr('Proyecto compartido', 'Shared project')),
     el('option', { value: 'model-library' }, tr('Biblioteca de modelos', 'Model library')));
-  const address = el('input', { class: 'input', placeholder: 'hoard://atlas/project/?' });
-  const project = el('label', { class: 'field' }, tr('Direcci?n del proyecto', 'Project address'), address);
+  const address = el('input', { class: 'input', placeholder: 'hoard://atlas/project/…' });
+  const project = el('label', { class: 'field' }, tr('Dirección del proyecto', 'Project address'), address);
   target.addEventListener('change', () => { project.hidden = target.value !== 'shared'; });
-  const action = await modal({ title: tr('Enviar exportaci?n', 'Send export'),
+  const action = await modal({ title: tr('Enviar exportación', 'Send export'),
     body: [el('label', { class: 'field' }, tr('Archivo', 'File'), file),
       el('label', { class: 'field' }, tr('Destino', 'Destination'), target), project],
     buttons: [{ label: tr('Cancelar', 'Cancel'), value: null },
       { label: tr('Enviar', 'Send'), value: 'send', kind: 'primary' }],
     validate: () => target.value === 'shared' && !address.value.trim()
-      ? tr('Escribe la direcci?n del proyecto.', 'Enter the project address.') : '' });
+      ? tr('Escribe la dirección del proyecto.', 'Enter the project address.') : '' });
   if (action !== 'send') return;
   button.disabled = true;
   try {
     await call('family_send_export', { project_id: pid, export_id: record.uri.split('/').pop(),
       filename: file.value, destination: target.value === 'shared' ? address.value.trim() : target.value });
-    toast(tr('Exportaci?n enviada.', 'Export sent.'), 'ok');
+    toast(tr('Exportación enviada.', 'Export sent.'), 'ok');
     if (state.project?.id === pid) await refreshProject(null);
   } catch (err) {
     fail(err);
@@ -656,13 +656,13 @@ function drawExports() {
     return el('li', { id: 'export-' + id, tabindex: '-1' },
       el('div', { class: 'row export-actions' },
         el('a', { href: '#/project/' + pid + '/export/' + id }, fmtDate(record.when)),
-        el('button', { class: 'btn small', type: 'button', onclick: () => copyAddress(record.uri) }, tr('Copiar direcci?n', 'Copy address')),
+        el('button', { class: 'btn small', type: 'button', onclick: () => copyAddress(record.uri) }, tr('Copiar dirección', 'Copy address')),
         state.project.private ? null : el('button', { class: 'btn small', type: 'button',
           onclick: (event) => publishToMemory(event.currentTarget, pid, id) }, tr('Guardar en memoria central', 'Save to central memory')),
         record.files.some((name) => name.toLowerCase().endsWith('.3mf')) ? el('button', { type: 'button', class: 'btn small',
-          onclick: (event) => sendExport(pid, record, event.currentTarget) }, tr('Enviar exportaci?n', 'Send export')) : null),
+          onclick: (event) => sendExport(pid, record, event.currentTarget) }, tr('Enviar exportación', 'Send export')) : null),
       el('ul', {}, record.files.map((file) => el('li', { text: file }))),
-      (record.deliveries || []).map((delivery) => el('p', {}, delivery.filename, ' ? ', el('hoard-links', {}, delivery.uri))));
+      (record.deliveries || []).map((delivery) => el('p', {}, delivery.filename, ' · ', el('hoard-links', {}, delivery.uri))));
   }));
 }
 
@@ -691,10 +691,10 @@ function drawResult() {
   const p = state.project, bar = $('resultbar');
   if (!p) { bar.replaceChildren(); return; }
   const m = p.mesh;
-  const bits = [el('span', {}, el('b', { text: nf.format(m.faces) }), ' triángulos'), el('span', {}, 'proporción ', el('b', { text: m.size_mm.map((v) => (v / Math.max(...m.size_mm)).toFixed(2)).join(' × ') }))];
+  const bits = [el('span', {}, el('b', { text: nf.format(m.faces) }), tr(' triángulos', ' triangles')), el('span', {}, tr('proporción ', 'proportions '), el('b', { text: m.size_mm.map((v) => (v / Math.max(...m.size_mm)).toFixed(2)).join(' × ') }))];
   if (m.open_edges) bits.push(el('span', { class: 'warn', text: `${nf.format(m.open_edges)} bordes abiertos` }));
   if (p.palette.length) {
-    bits.push(el('span', { class: p.colored_share >= 0.999 ? 'ok' : 'warn', text: p.colored_share >= 0.999 ? 'Toda la figura tiene color' : `${(100 * (1 - p.colored_share)).toFixed(1)} % sin colorear` }));
+    bits.push(el('span', { class: p.colored_share >= 0.999 ? 'ok' : 'warn', text: p.colored_share >= 0.999 ? tr('Toda la figura tiene color', 'The whole figure is painted') : `${(100 * (1 - p.colored_share)).toFixed(1)} %` + tr(' sin colorear', ' unpainted') }));
     const tiny = p.colors.filter((c) => c.patches > 1).map((c) => `${p.palette[c.index].name}: ${c.patches} manchas`);
     if (tiny.length) bits.push(el('span', { text: tiny.join(' · ') }));
   }
@@ -717,7 +717,7 @@ async function loadVersions() {
     const { versions } = await call('version_list', { project_id: pid });
     if (state.project?.id !== pid) return;
     if (!versions.length) {
-      items.replaceChildren(el('p', { class: 'hint' }, tr('Todav?a no hay versiones.', 'No versions yet.')));
+      items.replaceChildren(el('p', { class: 'hint' }, tr('Todavía no hay versiones.', 'No versions yet.')));
       return;
     }
     items.replaceChildren(...versions.map((version) => {
@@ -727,8 +727,8 @@ async function loadVersions() {
           const result = await call('version_compare', args);
           if (state.project?.id !== pid) return;
           const changed = nf.format(result.changed_faces);
-          status.textContent = version.name + ' ? ' + tr(changed + ' caras con otra asignaci?n', changed + ' faces assigned differently')
-            + (result.palette_changed ? tr(' ? Paleta distinta', ' ? Different palette') : '');
+          status.textContent = version.name + ' · ' + tr(changed + ' caras con otra asignación', changed + ' faces assigned differently')
+            + (result.palette_changed ? tr(' · Paleta distinta', ' · Different palette') : '');
         } catch (err) { fail(err); }
       };
       const restore = async () => {
@@ -736,7 +736,7 @@ async function loadVersions() {
           await call('version_restore', args);
           if (state.project?.id !== pid) return;
           await refreshProject('labels');
-          status.textContent = tr('Versi?n restaurada.', 'Version restored.');
+          status.textContent = tr('Versión restaurada.', 'Version restored.');
         } catch (err) { fail(err); }
       };
       return el('div', { class: 'batch-item' }, el('span', {}, version.name), el('small', {}, fmtDate(version.created)),
@@ -919,10 +919,10 @@ async function startColor(mode) {
 
 async function exportDialog() {
   const p = state.project, s = state.settings || (state.settings = await call('settings_get'));
-  const slicingLabel = navigator.language.startsWith('en') ? 'Painted 3MF for slicing with external presets' : '3MF pintado para laminar con perfiles externos';
-  const kinds = [['bambu', '3MF pintado para Bambu Studio / OrcaSlicer'], ['orca', slicingLabel], ['prusa', '3MF pintado para PrusaSlicer'], ['color', '3MF de color estándar'], ['obj', 'OBJ con un material por color'], ['stl', 'Un STL por color (superficies, para guías de pintura)'],
+  const slicingLabel = lang === 'en' ? 'Painted 3MF for slicing with external presets' : '3MF pintado para laminar con perfiles externos';
+  const kinds = [['bambu', '3MF pintado para Bambu Studio / OrcaSlicer'], ['orca', slicingLabel], ['prusa', '3MF pintado para PrusaSlicer'], ['color', tr('3MF de color estándar', 'Standard colour 3MF')], ['obj', tr('OBJ con un material por color', 'OBJ with one material per colour')], ['stl', tr('Un STL por color (superficies, para guías de pintura)', 'One STL per colour (surfaces, for painting guides)')],
     ['parts-bambu', '3MF con un sólido cerrado por color, como piezas de un objeto de Bambu Studio / OrcaSlicer'], ['parts-prusa', '3MF con un sólido cerrado por color, como volúmenes de un objeto de PrusaSlicer'],
-    ['parts', '3MF estándar con un sólido cerrado por color']];
+    ['parts', tr('3MF estándar con un sólido cerrado por color', 'Standard 3MF with one closed solid per colour')]];
   const boxes = kinds.map(([k, label]) => el('label', { class: 'check' }, el('input', { type: 'checkbox', value: k, checked: s.export_formats.includes(k) }), el('span', { text: label })));
   const variants = el('input', { type: 'checkbox', checked: true });
   const repair = el('input', { type: 'checkbox', checked: s.repair !== false });
@@ -933,37 +933,37 @@ async function exportDialog() {
   const sizePreview = el('p', { class: 'hint', role: 'status' });
   const showDimensions = () => {
     const factor = Number(height.value) > 0 && dimensions[2] ? Number(height.value) / dimensions[2] : 1;
-    sizePreview.textContent = tr('Dimensiones de salida ? ', 'Output size ? ')
-      + dimensions.map((value) => nf.format(Number((value * factor).toFixed(2)))).join(' ? ') + ' mm';
+    sizePreview.textContent = tr('Dimensiones de salida · ', 'Output size · ')
+      + dimensions.map((value) => nf.format(Number((value * factor).toFixed(2)))).join(' × ') + ' mm';
   };
   height.addEventListener('input', showDimensions);
   showDimensions();
   const report = el('div', { class: 'files' });
-  const check = el('button', { class: 'btn small', type: 'button', text: 'Comprobar si se puede imprimir', onclick: async () => {
-    report.textContent = 'Comprobando…';
+  const check = el('button', { class: 'btn small', type: 'button', text: tr('Comprobar si se puede imprimir', 'Check printability'), onclick: async () => {
+    report.textContent = tr('Comprobando…', 'Checking…');
     try { const c = await call('print_check', { project_id: p.id, repair: true }); report.textContent = [...c.advice, ...(c.repair ? ['Tras reparar:', ...c.advice_after] : []),
       `Piezas sueltas: ${c.check.piece_count}`].join('\n'); } catch (err) { report.textContent = ''; fail(err); }
   } });
   const names = p.source.variants.map((v) => v.name).join(', ');
   const r = await modal({ title: tr('Exportar', 'Export'), body: [
-    el('label', { class: 'field' }, el('span', { text: tr('Altura de impresi?n (mm)', 'Print height (mm)') }), height), sizePreview, ...boxes,
-    el('label', { class: 'check' }, repair, el('span', { text: 'Reparar la superficie antes de escribir los sólidos por color (cerrar agujeros, girar normales, quitar motas)' })),
-    el('label', { class: 'check' }, split, el('span', { text: 'Escribir también cada pieza suelta de la figura como STL' })),
-    el('label', { class: 'field' }, el('span', { text: 'Profundidad del color en los sólidos (% del tamaño de la figura)' }), depth), check, report,
+    el('label', { class: 'field' }, el('span', { text: tr('Altura de impresión (mm)', 'Print height (mm)') }), height), sizePreview, ...boxes,
+    el('label', { class: 'check' }, repair, el('span', { text: tr('Reparar la superficie antes de escribir los sólidos por color (cerrar agujeros, girar normales, quitar motas)', 'Repair the surface before writing colour solids (close holes, orient faces, remove specks)') })),
+    el('label', { class: 'check' }, split, el('span', { text: tr('Escribir también cada pieza suelta de la figura como STL', 'Also write each loose part as STL') })),
+    el('label', { class: 'field' }, el('span', { text: tr('Profundidad del color en los sólidos (% del tamaño de la figura)', 'Colour depth in solids (% of figure size)') }), depth), check, report,
     p.source.variants.length ? el('label', { class: 'check' }, variants, el('span', { text: `También las variantes con los mismos colores (${names})` })) : null,
     el('p', { text: s.export_dir ? `Se guarda en ${s.export_dir}.` : 'Se guarda en una carpeta «Multicolor» junto a la figura.' })],
-  buttons: [{ label: 'Cancelar', value: null }, { label: 'Exportar', value: 'ok', kind: 'primary' }],
+  buttons: [{ label: tr('Cancelar', 'Cancel'), value: null }, { label: tr('Exportar', 'Export'), value: 'ok', kind: 'primary' }],
   validate: () => {
     if (height.value && !(Number(height.value) > 0)) return tr('Indica una altura mayor que cero.', 'Enter a height above zero.');
     return boxes.some((b) => b.querySelector('input').checked) ? '' : tr('Marca al menos un formato.', 'Choose at least one format.');
   } });
   if (!r) return;
-  $('loading').hidden = false; $('loading').textContent = 'Escribiendo los archivos…';
+  $('loading').hidden = false; $('loading').textContent = tr('Escribiendo los archivos…', 'Writing files…');
   try {
     const out = await call('result_export', { project_id: p.id, formats: boxes.map((b) => b.querySelector('input')).filter((i) => i.checked).map((i) => i.value), variants: variants.checked,
       repair: repair.checked, split: split.checked, skin_depth: Number(depth.value) || null, height_mm: Number(height.value) || null });
     $('loading').hidden = true;
-    await modal({ title: 'Exportado', body: [el('p', { text: out.folder }), el('div', { class: 'files', text: out.files.map((f) => f.split(/[\\/]/).pop()).join('\n') }),
+    await modal({ title: tr('Exportado', 'Exported'), body: [el('p', { text: out.folder }), el('div', { class: 'files', text: out.files.map((f) => f.split(/[\\/]/).pop()).join('\n') }),
       out.note ? el('p', { text: out.note }) : null, out.pieces.length ? el('p', { text: `Piezas sueltas: ${out.pieces.join(', ')}` }) : null,
       ...out.printability.map((c) => el('p', { text: c.error ? `${c.name}: no se pudieron escribir los sólidos (${c.error})` : `${c.name}: ${c.solids.map((x) => `color ${x.color} ${x.closed ? 'cerrado' : 'abierto'}`).join(', ')}` })), out.variants_failed.length ? el('p', { text: `No se pudieron leer: ${out.variants_failed.map((v) => v.name).join(', ')}` }) : null] });
     await refreshProject(null);
@@ -1159,16 +1159,16 @@ $('lib-group').addEventListener('change', (ev) => { state.group = ev.target.valu
 $('lib-refresh').addEventListener('click', () => loadLibrary(true));
 async function importSharedFile(projectId = null, uri = '') {
   if (!uri) {
-    const input = el('input', { type: 'text', class: 'input', placeholder: 'hoard://atlas/file/?' });
-    const action = await modal({ title: projectId ? tr('A?adir archivo compartido', 'Add shared file') : tr('Abrir archivo compartido', 'Open shared file'),
-      body: el('label', { class: 'field' }, tr('Direcci?n de familia', 'Family address'), input),
+    const input = el('input', { type: 'text', class: 'input', placeholder: 'hoard://atlas/file/…' });
+    const action = await modal({ title: projectId ? tr('Añadir archivo compartido', 'Add shared file') : tr('Abrir archivo compartido', 'Open shared file'),
+      body: el('label', { class: 'field' }, tr('Dirección de familia', 'Family address'), input),
       buttons: [{ label: tr('Cancelar', 'Cancel'), value: null },
-        { label: projectId ? tr('A?adir', 'Add') : tr('Abrir', 'Open'), value: 'use', kind: 'primary' }],
-      validate: () => input.value.trim() ? '' : tr('Escribe la direcci?n del archivo.', 'Enter the file address.') });
+        { label: projectId ? tr('Añadir', 'Add') : tr('Abrir', 'Open'), value: 'use', kind: 'primary' }],
+      validate: () => input.value.trim() ? '' : tr('Escribe la dirección del archivo.', 'Enter the file address.') });
     if (action !== 'use') return;
     uri = input.value.trim();
   }
-  $('loading').textContent = tr('Abriendo archivo compartido?', 'Opening shared file?');
+  $('loading').textContent = tr('Abriendo archivo compartido…', 'Opening shared file…');
   $('loading').hidden = false;
   try {
     const result = await call('family_import', { uri, project_id: projectId });
@@ -1189,13 +1189,13 @@ $('figure-file').addEventListener('change', async (event) => {
   if (!file) return;
   const button = $('figure-import');
   button.disabled = true;
-  button.textContent = tr('Importando?', 'Importing?');
+  button.textContent = tr('Importando…', 'Importing…');
   try {
     const project = await api('/api/projects/import?name=' + encodeURIComponent(file.name), { method: 'POST', raw: file });
     selectTab('projects');
     await openProject(project.id);
     if (project.split_triangles) toast(tr(
-      'Se ha aproximado la pintura subdividida a un color por tri?ngulo.',
+      'Se ha aproximado la pintura subdividida a un color por triángulo.',
       'Subdivided paint was approximated to one colour per triangle.'
     ));
   } catch (err) {
@@ -1223,11 +1223,11 @@ $('pal-copy').addEventListener('click', async () => {
   try {
     const { projects } = await call('project_list');
     const choices = projects.filter((project) => project.id !== pid && project.palette.length);
-    if (!choices.length) return toast(tr('A?n no hay otras paletas.', 'There are no other palettes yet.'));
+    if (!choices.length) return toast(tr('Aún no hay otras paletas.', 'There are no other palettes yet.'));
     const source = el('select', { class: 'input' }, choices.map((project) => el('option', { value: project.id }, project.name)));
     const match = el('select', { class: 'input' },
-      el('option', { value: 'nearest' }, tr('Por color m?s parecido', 'By nearest colour')),
-      el('option', { value: 'position' }, tr('Por posici?n en la paleta', 'By palette slot')));
+      el('option', { value: 'nearest' }, tr('Por color más parecido', 'By nearest colour')),
+      el('option', { value: 'position' }, tr('Por posición en la paleta', 'By palette slot')));
     const action = await modal({ title: tr('Usar otra paleta', 'Use another palette'),
       body: [el('label', { class: 'field' }, tr('Proyecto de origen', 'Source project'), source),
         el('label', { class: 'field' }, tr('Reasignar las caras pintadas', 'Remap painted faces'), match)],

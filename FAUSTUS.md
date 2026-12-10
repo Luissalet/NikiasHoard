@@ -22,8 +22,8 @@ return MCP images). Connector preset: its own `faustus-plugin.json`.
   `NIKIAS_TOKEN` supplies the app token directly and `NIKIAS_TOKEN_FILE` overrides its file path. Set
   `NIKIAS_BRIDGE_AUTOSTART=0` to disable the bridge's own app launch. The app accepts `--host` (loopback by
   default) and `NIKIAS_ALLOWED_HOSTS` for additional allowed host names. For an exact port, use `PORT_STRICT=1`.
-project_create abre STL o 3MF. El 3MF pintado conserva malla, paleta y etiquetas por cara. La pintura subdividida se aproxima a un color por tri?ngulo.
-batch_start encola figuras de la biblioteca, batch_status devuelve el estado por figura y batch_retry reintenta solo una figura. El lote vive durante la sesi?n del servidor y los proyectos quedan guardados.
+project_create abre STL o 3MF. El 3MF pintado conserva malla, paleta y etiquetas por cara. La pintura subdividida se aproxima a un color por triángulo.
+batch_start encola figuras de la biblioteca, batch_status devuelve el estado por figura y batch_retry reintenta solo una figura. El lote vive durante la sesión del servidor y los proyectos quedan guardados.
 version_save, version_list, version_compare y version_restore conservan la paleta y la pintura por proyecto.
 palette_copy reutiliza colores y nombres. result_export admite height_mm para escalar la figura, las variantes y las piezas.
 
@@ -154,7 +154,7 @@ palette_copy reutiliza colores y nombres. result_export admite height_mm para es
 - Tests: `tests/test_engine.py` (engine on a figure built by code), `tests/test_app.py` (the app over HTTP with a
   stand-in for the vision model).
 
-Las direcciones de familia abren una figura, un proyecto, una referencia o una exportaci?n concreta. El panel ?Relacionado? consulta por el nombre y la colecci?n guardados del proyecto. Las direcciones antiguas de exportaci?n siguen resolviendo al proyecto y muestran su ?ltima exportaci?n cuando existe.
-family_import abre un archivo compartido por su direcci?n estable o lo a?ade como referencia si se indica un proyecto. Conserva la direcci?n y revisi?n de origen.
-publish_to_memory publica metadatos de un proyecto o una exportaci?n con su direcci?n de familia. Si el servicio est? temporalmente indisponible, indica si la escritura sigue pendiente.
-family_send_export env?a un 3MF a un proyecto compartido o a la biblioteca de modelos y guarda el destino devuelto en el historial.
+Las direcciones de familia abren una figura, un proyecto, una referencia o una exportación concreta. El panel «Relacionado» consulta por el nombre y la colección guardados del proyecto. Las direcciones antiguas de exportación siguen resolviendo al proyecto y muestran su última exportación cuando existe.
+family_import abre un archivo compartido por su dirección estable o lo añade como referencia si se indica un proyecto. Conserva la dirección y revisión de origen.
+publish_to_memory publica metadatos de un proyecto o una exportación con su dirección de familia. Si el servicio está temporalmente indisponible, indica si la escritura sigue pendiente.
+family_send_export envía un 3MF a un proyecto compartido o a la biblioteca de modelos y guarda el destino devuelto en el historial.

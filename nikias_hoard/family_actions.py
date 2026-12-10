@@ -19,14 +19,14 @@ if TYPE_CHECKING:
 def resolve_file(uri: str) -> dict[str, Any]:
     ref = fam_open.parse(uri)
     if not ref or (ref["app"], ref["kind"]) != ("atlas", "file"):
-        raise NikiasError("invalid", "Selecciona la direcci?n de un archivo compartido.")
+        raise NikiasError("invalid", "Selecciona la dirección de un archivo compartido.")
     answer = family.call("atlas", "atlas_file_resolve", {"file_id": ref["id"]}, timeout=15)
     result = answer.get("result") or {}
     file = result.get("file") or {}
     if not answer.get("ok") or not file:
         raise NikiasError("unavailable", "No se pudo resolver el archivo compartido.")
     if not file.get("exists") or not file.get("path") or not Path(file["path"]).is_file():
-        raise NikiasError("not_found", "El archivo compartido no est? disponible en este equipo.")
+        raise NikiasError("not_found", "El archivo compartido no está disponible en este equipo.")
     return file
 
 
@@ -54,7 +54,7 @@ def find_export(project: dict[str, Any], export_id: str) -> dict[str, Any]:
     for record in project.get("exports", []):
         if family_related.export_uri(project["id"], record).rsplit("/", 1)[-1] == export_id:
             return record
-    raise NikiasError("not_found", "La exportaci?n ya no est? disponible.")
+    raise NikiasError("not_found", "La exportación ya no está disponible.")
 
 
 def publish(services: Services, project_id: str, export_id: str | None = None) -> dict[str, Any]:
@@ -69,7 +69,7 @@ def publish(services: Services, project_id: str, export_id: str | None = None) -
     if export_id:
         record = find_export(project, export_id)
         uri = family_related.export_uri(project_id, record)
-        title += " ? 3MF"
+        title += " · 3MF"
         kind = "export"
         meta.update(height_mm=record.get("height_mm"), project_uri=family_related.project_uri(project_id))
     text = ", ".join(f"{color['name']} {color['hex']}" for color in palette)
@@ -87,15 +87,15 @@ def send_export(services: Services, project_id: str, export_id: str, filename: s
     project = services.store.get(project_id)
     record = find_export(project, export_id)
     if filename not in record["files"] or Path(filename).suffix.lower() != ".3mf":
-        raise NikiasError("not_found", "Elige un archivo 3MF de esta exportaci?n.")
+        raise NikiasError("not_found", "Elige un archivo 3MF de esta exportación.")
     for newer in project["exports"]:
         if newer is record:
             break
         if newer["folder"] == record["folder"] and filename in newer["files"]:
-            raise NikiasError("not_found", "Ese archivo se regener?. Usa la exportaci?n m?s reciente.")
+            raise NikiasError("not_found", "Ese archivo se regeneró. Usa la exportación más reciente.")
     path = Path(record["folder"]) / filename
     if not path.is_file():
-        raise NikiasError("not_found", "El archivo exportado ya no est? disponible.")
+        raise NikiasError("not_found", "El archivo exportado ya no está disponible.")
     source_uri = family_related.export_uri(project_id, record)
     if destination == "model-library":
         result = _call("vulcan", "model_import_file", {"path": str(path.resolve()), "source_ref": source_uri})
@@ -103,10 +103,10 @@ def send_export(services: Services, project_id: str, export_id: str, filename: s
     else:
         target = fam_open.parse(destination)
         if not target or (target["app"], target["kind"]) != ("atlas", "project"):
-            raise NikiasError("invalid", "Indica la direcci?n de un proyecto compartido.")
+            raise NikiasError("invalid", "Indica la dirección de un proyecto compartido.")
         uri = _upload_shared_export(path, target["id"])
     if not uri:
-        raise NikiasError("unavailable", "El destino no devolvi? una direcci?n para el archivo.")
+        raise NikiasError("unavailable", "El destino no devolvió una dirección para el archivo.")
     delivery = {"filename": filename, "uri": uri, "destination": destination}
     with services._lock:
         project = services.store.get(project_id)
@@ -122,7 +122,7 @@ def _call(app: str, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
     answer = family.call(app, tool, arguments, timeout=30)
     result = answer.get("result")
     if not answer.get("ok") or not isinstance(result, dict) or result.get("ok") is False:
-        raise NikiasError("unavailable", "La aplicaci?n de destino no ha podido recibir el archivo.")
+        raise NikiasError("unavailable", "La aplicación de destino no ha podido recibir el archivo.")
     return result
 
 
