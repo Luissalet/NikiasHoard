@@ -400,6 +400,7 @@ const figureRoute = /^#\/figure\/([a-f0-9]{24})$/;
 let openRequest = 0;
 let arrived;
 let arrivalTimer;
+let referenceDialog;
 
 function setRoute(id, target = '') {
   const hash = id ? '#/project/' + id + target : '';
@@ -481,6 +482,7 @@ async function openFigure(id) {
 }
 
 async function routeAddress() {
+  referenceDialog?.close();
   const figure = figureRoute.exec(location.hash);
   if (figure) return openFigure(figure[1]);
   const project = projectRoute.exec(location.hash);
@@ -732,14 +734,18 @@ function drawResult() {
   if (m.open_edges) bits.push(el('span', { class: 'warn', text: `${nf.format(m.open_edges)} bordes abiertos` }));
   if (p.palette.length) {
     bits.push(el('span', { class: p.colored_share >= 0.999 ? 'ok' : 'warn', text: p.colored_share >= 0.999 ? tr('Toda la figura tiene color', 'The whole figure is painted') : `${(100 * (1 - p.colored_share)).toFixed(1)} %` + tr(' sin colorear', ' unpainted') }));
-    const tiny = p.colors.filter((c) => c.patches > 1).map((c) => `${p.palette[c.index].name}: ${c.patches} manchas`);
+    const tiny = p.colors.filter((c) => c.patches > 1).map((c) => `${p.palette[c.index].name}: ${c.patches}` + tr(' manchas', ' patches'));
     if (tiny.length) bits.push(el('span', { text: tiny.join(' · ') }));
   }
   if (p.method === 'model' && p.transfer) {
     bits.push(el('span', { class: p.transfer.good ? 'ok' : 'warn', text: p.transfer.good ? `Color pasado del modelo (encaje ${(p.transfer.fit * 100).toFixed(2)} %)` : `El modelo no encaja bien (${(p.transfer.fit * 100).toFixed(1)} %): revisa el resultado` }));
     if (p.transfer.suggested_colors && p.transfer.suggested_colors !== p.palette.length) bits.push(el('span', { text: `La textura pide ${p.transfer.suggested_colors} colores` }));
   }
-  if (p.exports && p.exports.length) bits.push(el('span', { title: p.exports[0].files.join('\n'), text: `Exportado en ${p.exports[0].folder}` }));
+  if (p.exports?.length) {
+    const latest = p.exports[0];
+    const id = latest.uri.split('/').pop();
+    bits.push(el('a', { href: '#/project/' + p.id + '/export/' + id }, tr('Última exportación', 'Latest export')));
+  }
   bar.replaceChildren(...bits);
 }
 
@@ -796,7 +802,7 @@ $('version-form').addEventListener('submit', async (event) => {
 
 function drawPalette() {
   const p = state.project, list = $('pal-list');
-  $('pal-count').textContent = p.palette.length ? `${p.palette.length} colores · el 1 es el de la pieza` : '';
+  $('pal-count').textContent = p.palette.length ? p.palette.length + tr(' colores · el 1 es el de la pieza', ' colours · slot 1 is the base') : '';
   $('pal-n').value = p.palette.length || '';
   if (!p.palette.length) {
     list.replaceChildren(el('div', { class: 'hint' }, 'Sin colores todavía. Añade referencias y pulsa Colorear, o crea la paleta a mano con «Añadir color».'));
@@ -855,9 +861,13 @@ function showRef(s, arrival = false) {
   const note = s.kind === 'model'
     ? el('hoard-links', {}, el('p', { text: s.good ? tr('El modelo coincide con la figura: su color se puede pasar directamente.',
       'The model matches the figure, so its colours can be transferred directly.') : s.note })) : null;
+  let current;
   modal({ title: s.name, wide: true, body: [el('img', { class: 'sheet', src: '/api/projects/' + pid + '/sources/' + s.id + '.png', alt: s.name }),
     note, s.origin?.uri ? el('hoard-links', {}, s.origin.uri) : (s.path ? el('small', { text: s.path }) : null)],
-    onOpen: arrival ? (dialog) => markArrival(dialog, s.name) : null });
+    onOpen: (dialog) => {
+      current = referenceDialog = dialog;
+      if (arrival) markArrival(dialog, s.name);
+    } }).then(() => { if (referenceDialog === current) referenceDialog = null; });
 }
 
 async function removeRef(s) {
@@ -1018,7 +1028,7 @@ function setTool(tool) {
   state.tool = tool;
   document.querySelectorAll('#tool-seg button').forEach((b) => b.classList.toggle('active', b.dataset.tool === tool));
   $('brush-box').hidden = tool !== 'brush';
-  $('view-info').textContent = { orbit: '', region: 'Clic: pinta la pieza · arrastrar: girar · 1-9: color · Alt + clic: coger el color',
+  $('view-info').textContent = { orbit: '', region: tr('Clic: pinta la pieza · arrastrar: girar · 1-9: color · Alt + clic: coger el color', 'Click to paint a part · drag to orbit · 1–9 select colours · Alt+click samples colour'),
     patch: 'Clic: pinta la mancha · arrastrar: girar · Alt + clic: coger el color', brush: 'Botón derecho: girar · Alt + clic: coger el color' }[tool];
   view.setTool(tool);
 }
