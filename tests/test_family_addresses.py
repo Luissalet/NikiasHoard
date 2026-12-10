@@ -22,7 +22,10 @@ STATIC = ROOT / "nikias_hoard" / "static"
 # (uri, locator, path expected under the app's address)
 CASES = [
     ("hoard://nikias/project/ab12cd34ef", None, "/#/project/ab12cd34ef"),
-    ("hoard://nikias/export/ab12cd34ef", None, "/#/project/ab12cd34ef"),
+    ("hoard://nikias/export/ab12cd34ef", None, "/#/project/ab12cd34ef/export"),
+    ("hoard://nikias/figure/abcd", None, "/#/figure/abcd"),
+    ("hoard://nikias/reference/ab12cd34ef/ref1", None, "/#/project/ab12cd34ef/reference/ref1"),
+    ("hoard://nikias/export/ab12cd34ef/ex1", None, "/#/project/ab12cd34ef/export/ex1"),
     ("hoard://nikias/project/ab12cd34ef#anything", None, "/#/project/ab12cd34ef"),
 ]
 NOT_LINKED = ["hoard://nikias/palette/p1", "hoard://nikias/project/a/b"]
@@ -85,7 +88,7 @@ def memory(monkeypatch):
 def test_open_patterns_are_valid_for_the_hub(tmp_path):
     declared = _manifest()["x-family"]["open"]
     answer = _hub_resolve(tmp_path, [])
-    assert answer["errors"] == [] and answer["patterns"] == len(declared) == 2
+    assert answer["errors"] == [] and answer["patterns"] == len(declared) == 5
     assert declared[0] == {"uri": family_related.URI_PREFIX + "{id}", "path": family_related.OPEN_PATH}
 
 
@@ -101,14 +104,15 @@ def test_each_uri_opens_the_exact_page(tmp_path):
 
 def test_the_route_exists_in_the_interface(client):
     app = (STATIC / "app.js").read_text(encoding="utf-8")
-    assert "/^#\\/project\\/([A-Za-z0-9]+)$/.exec(location.hash)" in app           # the address is read...
-    assert "const wanted = routeProject();" in app and "addEventListener('hashchange'" in app   # ...at start and on change
-    assert "setRoute(p.id); drawRelated(p);" in app                                # ...and written when a project opens
+    assert "projectRoute.exec(location.hash)" in app and "figureRoute.exec(location.hash)" in app
+    assert "addEventListener('hashchange', routeAddress)" in app
+    assert "data-hoard-arrived" in app
     page = client.get("/")
     assert page.status_code == 200 and '<hoard-related id="related"' in page.text
     assert '<script type="module" src="/api/family/related.js"></script>' in page.text
     script = client.get("/api/family/related.js")
     assert script.status_code == 200 and "customElements.define" in script.text
+    assert client.get("/api/family/uri-links.js").status_code == 200
     project = call(client, "project_create", source=str(client.lib / "Big.stl"))
     assert project["id"].isalnum()                                                  # what the route's pattern accepts
     assert call(client, "project_get", project_id=project["id"])["name"] == project["name"]

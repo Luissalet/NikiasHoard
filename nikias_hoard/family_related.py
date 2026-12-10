@@ -1,86 +1,89 @@
-"""Family address and "Related across the family" for a project (the figure being coloured).
-
-A project is ``hoard://nikias/project/<id>`` and the studio opens it at ``/#/project/<id>`` (``x-family.open`` in
-``faustus-plugin.json``). On top of the shared routes (:func:`fam_related.install_fastapi`) this app keeps three rules:
-
-* **The question is built here, from the stored project**: its name plus the collection it belongs to (the first
-  folder of its group), never from what the page sends. ``title`` and ``text`` from the browser are ignored, and no
-  file path, reference picture or model answer travels.
-* **A URI that names no project of this app asks nothing** (``reason: no_query``).
-* **The scope is imposed**: figures live in the personal sphere, whatever the page's ``scope`` parameter says, and
-  this app's own items are left out.
-"""
+"""Family addresses and minimal central-memory queries for the studio."""
 
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Callable, Optional
-from urllib.parse import quote, unquote
+import hashlib
+import os
+import re
+from typing import Any, Callable
+from urllib.parse import quote
 
-from .hoard_link import fam_related
+from starlette.responses import JSONResponse
+
+from .errors import NikiasError
+from .hoard_link import fam_open, fam_related
 
 APP = "nikias"
 SCOPE = {"sphere": "personal"}
 URI_PREFIX = "hoard://nikias/project/"
 OPEN_PATH = "/#/project/{id}"
-TITLE_CHARS = 120
 TAG_CHARS = 40
+FIGURE_PREFIX = "hoard://nikias/figure/"
+RELATED_TIMEOUT = 5.0
+PROJECT_URI = re.compile(r"hoard://nikias/project/([a-zA-Z0-9]{1,64})(?:#.*)?")
 
 
-def project_uri(pid: Any) -> str:
-    return URI_PREFIX + quote(str(pid), safe="")
+def project_uri(pid: str) -> str:
+    return URI_PREFIX + quote(pid, safe="")
 
 
-def project_id_of(uri: Any) -> Optional[str]:
-    text = str(uri or "").strip().split("#", 1)[0]
-    if not text.startswith(URI_PREFIX):
-        return None
-    ident = unquote(text[len(URI_PREFIX):]).strip()
-    return ident if ident and "/" not in ident else None
+def figure_uri(path: os.PathLike) -> str:
+    ident = hashlib.sha256(os.fsencode(os.path.normcase(os.path.abspath(path)))).hexdigest()[:24]
+    return FIGURE_PREFIX + ident
 
 
-def _clip(value: Any, limit: int) -> str:
-    return " ".join(str(value or "").split())[:limit].rstrip()
+def reference_uri(pid: str, sid: str) -> str:
+    return f"hoard://nikias/reference/{quote(pid, safe='')}/{quote(sid, safe='')}"
 
 
-def question_for(lookup: Callable[[str], Optional[dict[str, Any]]], uri: Any) -> dict[str, Any]:
-    """``{"uri", "title", "text"}`` asked for this project: its name and its collection. Nothing for an unknown one."""
-    ident = project_id_of(uri)
-    project = None
-    if ident:
-        try:
-            project = lookup(ident)
-        except Exception:  # noqa: BLE001 - an unknown or malformed id asks nothing
-            project = None
-    if not isinstance(project, dict) or not project.get("id"):
-        return {"uri": None, "title": None, "text": None}
-    group = str((project.get("source") or {}).get("group") or project.get("group") or "")
-    tag = _clip(group.replace("\\", "/").split("/", 1)[0], TAG_CHARS)
-    return {"uri": project_uri(project["id"]), "title": _clip(project.get("name"), TITLE_CHARS) or None, "text": tag or None}
+def export_uri(pid: str, record: dict[str, Any]) -> str:
+    # Old export records predate IDs, but already have a timestamp.
+    ident = record.get("id") or hashlib.sha256(str(record["when"]).encode()).hexdigest()[:24]
+    return f"hoard://nikias/export/{quote(pid, safe='')}/{quote(ident, safe='')}"
 
 
-def install(app: Any) -> dict[str, Any]:
-    """The shared routes (open, element) plus this app's own ``GET /api/family/related`` ahead of the shared one."""
-    from starlette.responses import JSONResponse
+def question_for(lookup: Callable[[str], dict[str, Any]], uri: str | None) -> tuple[str | None, str | None, str | None, bool]:
+    match = PROJECT_URI.fullmatch(uri or "")
+    if not match:
+        return None, None, None, False
+    try:
+        project = lookup(match[1])
+    except NikiasError as exc:
+        if exc.code != "not_found":
+            raise
+        return None, None, None, False
+    if project.get("private"):
+        return None, None, None, True
+    title = " ".join(str(project.get("name") or "").split())[:120].rstrip()
+    group = str((project.get("source") or {}).get("group") or "")
+    collection = " ".join(group.replace("\\", "/").split("/", 1)[0].split())[:TAG_CHARS]
+    return project_uri(project["id"]), title or None, collection or None, False
 
-    installed = fam_related.install_fastapi(app, scope=SCOPE, exclude_app=APP)
 
-    async def related_route(request: Any) -> Any:
+def install(app: Any) -> None:
+    """Expose the shared family controls and build related queries from the stored project."""
+    fam_related.install_fastapi(app, scope=SCOPE, exclude_app=APP, timeout_s=RELATED_TIMEOUT)
+    # Older shared packages install their own open routes here. The canonical routes also
+    # serve the link script and open in the app window when the user requests it.
+    if not any(getattr(route, "path", None) == fam_open.OPEN_PATH for route in app.router.routes):
+        fam_open.install_fastapi(app)
+
+    async def related_route(request: Any) -> JSONResponse:
         q = request.query_params
         try:
             limit = int(q.get("limit") or fam_related.DEFAULT_LIMIT)
         except ValueError:
             limit = fam_related.DEFAULT_LIMIT
-        store = request.app.state.services.store
-        asked = await asyncio.to_thread(question_for, store.get, q.get("uri"))
-        body = await asyncio.to_thread(fam_related.related, uri=asked["uri"], title=asked["title"], text=asked["text"],
-                                       scope=SCOPE, exclude_app=APP, limit=limit)
+        services = request.app.state.services
+        uri, title, collection, private = await asyncio.to_thread(question_for, services.store.get, q.get("uri"))
+        if private:
+            body = fam_related.declined()
+        else:
+            body = await asyncio.to_thread(fam_related.related, uri=uri, title=title, text=collection, scope=SCOPE, exclude_app=APP,
+                                           limit=limit, timeout_s=RELATED_TIMEOUT)
         return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
     routes = app.router.routes
-    before = len(routes)
     app.add_route(fam_related.RELATED_PATH, related_route, methods=["GET"], include_in_schema=False)
-    ours = routes[before:]
-    del routes[before:]
-    routes[0:0] = ours                  # ahead of the shared route of the same path (and of the SPA catch-all)
-    return {**installed, "question": "project name and collection", "scope": SCOPE}
+    routes.insert(0, routes.pop())

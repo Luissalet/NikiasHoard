@@ -1,8 +1,11 @@
 // Nikias's Hoard studio: library, the 3-D view with one colour per face, palette, references and exports.
 import * as THREE from 'three';
 import { OrbitControls } from '/vendor/three/OrbitControls.js';
-import { $, el, api, toast, fail, modal, confirmBox, nf, store, isTyping } from '/ui.js';
+import { enhance } from '/api/family/uri-links.js';
+import { lang, tr, translateStatic } from '/i18n.js';
+import { $, el, api, toast, fail, modal, confirmBox, nf, store, isTyping, fmtDate, ApiError } from '/ui.js';
 
+translateStatic();
 const UNSET = 255;
 const state = { library: null, project: null, settings: null, status: null, what: 'color', tool: 'orbit', color: 0, job: null,
   labels: null, regions: null, group: store('group') || '' };
@@ -189,39 +192,65 @@ function repaint() {
   view.paint(state.labels, t, unset);
 }
 
+async function binary(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new ApiError(tr('No se pudo cargar la malla.', 'The mesh could not be loaded.'), '', '', response.status);
+  return response.arrayBuffer();
+}
+
+async function projectFaces(pid, which = 'both') {
+  const base = '/api/projects/' + pid + '/faces/';
+  const [labels, regions] = await Promise.all([
+    which === 'regions' ? null : binary(base + 'labels.bin'),
+    which === 'labels' ? null : binary(base + 'regions.bin'),
+  ]);
+  return { labels, regions };
+}
+
+function applyFaces({ labels, regions }) {
+  if (labels) state.labels = new Uint8Array(labels);
+  if (regions) state.regions = new Uint16Array(regions);
+}
+
 async function loadFaces(which = 'both') {
   const pid = state.project.id;
-  if (which !== 'regions') state.labels = new Uint8Array(await (await fetch(`/api/projects/${pid}/faces/labels.bin`)).arrayBuffer());
-  if (which !== 'labels') state.regions = new Uint16Array(await (await fetch(`/api/projects/${pid}/faces/regions.bin`)).arrayBuffer());
+  const faces = await projectFaces(pid, which);
+  if (state.project?.id !== pid) return;
+  applyFaces(faces);
   repaint();
 }
 
 // ------------------------------------------------------------------ library
+let libraryRequest = 0;
 async function loadLibrary(refresh = false) {
+  const request = ++libraryRequest;
   try {
-    state.library = await call('library_scan', { refresh, limit: 500, query: $('lib-search').value.trim(), group: state.group });
+    const library = await call('library_scan', { refresh, limit: 500, query: $('lib-search').value.trim(), group: state.group });
+    if (request !== libraryRequest) return;
+    state.library = library;
     drawLibrary();
-  } catch (err) { fail(err); }
+  } catch (err) { if (request === libraryRequest) fail(err); }
 }
 
-function drawLibrary() {
+function drawLibrary(focusEntry = null) {
   const lib = state.library, list = $('lib-list'), groups = $('lib-group');
   const names = Object.keys(lib.groups).sort((a, b) => a.localeCompare(b, 'es'));
   const tops = [...new Set(names.flatMap((g) => { const parts = g.split('/'); return parts.map((_, i) => parts.slice(0, i + 1).join('/')); }))].sort((a, b) => a.localeCompare(b, 'es'));
   groups.replaceChildren(el('option', { value: '' }, `Todas las colecciones (${nf.format(Object.values(lib.groups).reduce((a, b) => a + b, 0))})`),
     ...tops.map((g) => el('option', { value: g, selected: g === state.group }, `${'  '.repeat(g.split('/').length - 1)}${g.split('/').pop()}`)));
   list.replaceChildren();
-  if (!lib.dirs.length) {
+  if (!lib.dirs.length && !focusEntry) {
     list.append(el('div', { class: 'hint' }, 'No hay carpetas de figuras. Añade la carpeta donde guardas los STL en Ajustes.'));
     return;
   }
   for (const m of lib.missing) list.append(el('div', { class: 'hint' }, `No encuentro la carpeta ${m}.`));
   if (!lib.entries.length) list.append(el('div', { class: 'hint' }, 'Ninguna figura coincide.'));
   let group = null;
-  for (const e of lib.entries) {
+  const entries = focusEntry && !lib.entries.some((e) => e.uri === focusEntry.uri) ? [focusEntry, ...lib.entries] : lib.entries;
+  for (const e of entries) {
     if (e.group !== group) { group = e.group; list.append(el('div', { class: 'group', text: group })); }
     const extra = [e.variants.length ? `${e.variants.length} variante${e.variants.length > 1 ? 's' : ''}` : '', e.parts.length ? `${e.parts.length} pieza${e.parts.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-    list.append(el('button', { class: `item${state.project && state.project.source.path === e.path ? ' active' : ''}`, type: 'button', title: e.path, onclick: () => openEntry(e) },
+    list.append(el('button', { class: `item${state.project && state.project.source.path === e.path ? ' active' : ''}`, type: 'button', title: e.path, dataset: { figure: e.uri.split('/').pop() }, onclick: () => openEntry(e) },
       e.photo ? el('img', { class: 'thumb', loading: 'lazy', alt: '', src: `/api/library/photo?name=${encodeURIComponent(e.name)}` }) : el('span', { class: 'thumb' }),
       el('span', { class: 'name' }, e.name, el('br'), el('small', { text: extra || `${e.size_mb} MB` })),
       e.project_id ? el('span', { class: 'tag done', text: 'abierta' }) : null));
@@ -231,13 +260,8 @@ function drawLibrary() {
 
 async function openEntry(e) {
   if (e.project_id) return openProject(e.project_id);
-  $('loading').hidden = false; $('loading').textContent = `Abriendo ${e.name}: soldando la malla y cortándola en regiones…`;
-  try {
-    const p = await call('project_create', { source: e.path });
-    e.project_id = p.id;
-    await setProject(p, true);
-    loadProjects();
-  } catch (err) { fail(err); } finally { $('loading').hidden = true; }
+  await openProject(null, { entry: e });
+  loadProjects();
 }
 
 async function loadProjects() {
@@ -255,57 +279,239 @@ async function removeProject(p) {
   if (!await confirmBox('Borrar proyecto', `Se borra el coloreado de «${p.name}». El STL y lo exportado no se tocan.`, 'Borrar', true)) return;
   try {
     await call('project_delete', { project_id: p.id });
-    if (state.project && state.project.id === p.id) { state.project = null; view.clear(); $('right').hidden = true; $('empty').hidden = false; $('project-title').textContent = ''; setRoute(null); refreshButtons(); }
+    if (state.project?.id === p.id) {
+      clearProject();
+      setRoute(null);
+      store('last', null);
+    }
     loadProjects(); loadLibrary();
   } catch (err) { fail(err); }
 }
 
-// ------------------------------------------------------------------ the project's address: #/project/<id>
-const routeProject = () => { const m = /^#\/project\/([A-Za-z0-9]+)$/.exec(location.hash); return m ? m[1] : null; };
-function setRoute(id) {
-  const hash = id ? `#/project/${id}` : '';
+// ------------------------------------------------------------------ family addresses
+const projectRoute = /^#\/project\/([A-Za-z0-9]{1,64})(?:\/(reference|export)(?:\/([A-Za-z0-9]{1,64}))?)?$/;
+const figureRoute = /^#\/figure\/([a-f0-9]{24})$/;
+let openRequest = 0;
+let arrived;
+let arrivalTimer;
+
+function setRoute(id, target = '') {
+  const hash = id ? '#/project/' + id + target : '';
   if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname + location.search);
 }
+
+function scrollToItem(node) {
+  node.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  node.focus({ preventScroll: true });
+}
+
+function markArrival(node, title) {
+  clearTimeout(arrivalTimer);
+  if (arrived) arrived.removeAttribute('data-hoard-arrived');
+  arrived = node;
+  node.setAttribute('data-hoard-arrived', '');
+  scrollToItem(node);
+  $('arrival-status').textContent = tr('Abierto desde la familia: ', 'Opened from the family: ') + title;
+  arrivalTimer = setTimeout(() => node.removeAttribute('data-hoard-arrived'), 4000);
+}
+
+function clearProject() {
+  state.project = null;
+  view.clear();
+  $('layout').classList.remove('has-project');
+  $('right').hidden = true;
+  $('empty').hidden = false;
+  $('project-title').textContent = '';
+  $('related-card').hidden = true;
+  $('related-jump').hidden = true;
+  $('related').removeAttribute('uri');
+  $('related').removeAttribute('item-title');
+  $('export-history').hidden = true;
+  drawResult();
+  refreshButtons();
+}
+
+function showAddressError(err, tab) {
+  clearProject();
+  $('empty').hidden = true;
+  $('address-error').textContent = err.status === 404 || err.code === 'not_found'
+    ? tr('Este elemento ya no está', 'This item is no longer available')
+    : tr('No se pudo abrir este elemento', 'This item could not be opened');
+  $('address-list').textContent = tab === 'library' ? tr('Ver biblioteca', 'Browse library') : tr('Ver proyectos', 'Browse projects');
+  $('address-list').dataset.tab = tab;
+  $('address-message').hidden = false;
+  scrollToItem($('address-message'));
+}
+
 function drawRelated(p) {
   const box = $('related');
-  if (!box) return;
-  box.setAttribute('item-title', p.name);
-  box.setAttribute('uri', `hoard://nikias/project/${p.id}`);
+  box.toggleAttribute('data-private', !!p.private || state.jobProject === p.id);
+  if (box.getAttribute('item-title') !== p.name) box.setAttribute('item-title', p.name);
+  if (box.getAttribute('uri') !== p.uri) box.setAttribute('uri', p.uri);
+  $('related-card').hidden = false;
+  $('related-jump').hidden = false;
 }
-window.addEventListener('hashchange', () => { const id = routeProject(); if (id && (!state.project || state.project.id !== id)) openProject(id); });
 
-async function openProject(id) {
-  $('loading').hidden = false; $('loading').textContent = 'Cargando la figura…';
-  try { await setProject(await call('project_get', { project_id: id }), true); } catch (err) { fail(err); } finally { $('loading').hidden = true; }
+async function openFigure(id) {
+  const request = ++openRequest;
+  $('loading').hidden = true;
+  try {
+    const entry = await call('library_get', { figure_id: id });
+    if (request !== openRequest) return;
+    clearProject();
+    $('address-message').hidden = true;
+    selectTab('library');
+    if (!state.library) await loadLibrary();
+    if (!state.library) throw new ApiError(tr('No se pudo cargar la biblioteca.', 'The library could not be loaded.'));
+    if (request !== openRequest) return;
+    drawLibrary(entry);
+    markArrival($('lib-list').querySelector('[data-figure="' + id + '"]'), entry.name);
+  } catch (err) {
+    if (request === openRequest) showAddressError(err, 'library');
+  }
 }
+
+async function routeAddress() {
+  const figure = figureRoute.exec(location.hash);
+  if (figure) return openFigure(figure[1]);
+  const project = projectRoute.exec(location.hash);
+  if (project) return openProject(project[1], { arrival: true, target: project[2], targetId: project[3] });
+  openRequest++;
+  $('loading').hidden = true;
+  if (location.hash) showAddressError(new ApiError('', '', 'not_found', 404), 'projects');
+  return null;
+}
+
+async function openProject(id, { arrival = false, target, targetId, entry } = {}) {
+  const request = ++openRequest;
+  $('address-message').hidden = true;
+  $('loading').hidden = false;
+  $('loading').textContent = tr('Cargando la figura…', 'Loading the figure…');
+  try {
+    const p = entry ? await call('project_create', { source: entry.path }) : await call('project_get', { project_id: id });
+    if (request !== openRequest) return;
+    const ref = target === 'reference' && p.sources.find((source) => source.id === targetId);
+    const record = target === 'export' && (targetId ? p.exports.find((row) => row.uri.endsWith('/' + targetId)) : p.exports[0]);
+    if ((target === 'reference' && !ref) || (target === 'export' && targetId && !record)) throw new ApiError('', '', 'not_found', 404);
+    if (state.project?.id !== p.id) {
+      const [buffer, faces] = await Promise.all([binary('/api/projects/' + p.id + '/figure.bin'), projectFaces(p.id)]);
+      if (request !== openRequest) return;
+      view.show(buffer);
+      applyFaces(faces);
+      state.over = null;
+    }
+    await setProject(p);
+    if (entry) {
+      entry.project_id = p.id;
+      if (state.library) drawLibrary();
+    }
+    if (p.palette.length && state.tool === 'orbit') setTool('region');
+    if (!arrival) return;
+    if (ref) {
+      showRef(ref, true);
+    } else if (record) {
+      $('export-history').open = true;
+      markArrival(document.getElementById('export-' + record.uri.split('/').pop()), p.name + ' ? ' + fmtDate(record.when));
+    } else markArrival($('studio'), p.name);
+  } catch (err) {
+    if (request !== openRequest) return;
+    if (arrival) showAddressError(err, 'projects');
+    else if (entry || state.project) fail(err);
+    else store('last', null);
+  } finally {
+    if (request === openRequest) $('loading').hidden = true;
+  }
+}
+
+window.addEventListener('hashchange', routeAddress);
+$('address-list').addEventListener('click', () => {
+  $('address-message').hidden = true;
+  $('empty').hidden = false;
+  setRoute(null);
+  selectTab($('address-list').dataset.tab, true);
+});
+
+const related = $('related');
+related.lang = lang;
+related.setAttribute('private-label', tr('Elemento privado: no se consulta la memoria.', 'Private item: the memory is not asked.'));
+const relatedOpener = enhance(related, { describe: false });
+enhance($('director-log'), { lang });
+
+let relatedTimer;
+related.addEventListener('hoard-related-state', (event) => {
+  clearTimeout(relatedTimer);
+  const root = related.shadowRoot;
+  const links = root?.querySelectorAll('a[data-uri]') || [];
+  const count = event.detail.count ?? links.length;
+  $('related-jump').textContent = tr('Relacionado', 'Related') + (count ? ' (' + count + ')' : '');
+  if (event.detail.state === 'loading') {
+    relatedTimer = setTimeout(() => {
+      const status = root?.querySelector('.status');
+      if (status) status.textContent = tr('Sigue buscando…', 'Still looking…');
+    }, 2000);
+  }
+  if (event.detail.state === 'unavailable') {
+    const note = root?.querySelector('.note');
+    const reason = event.detail.reason ?? related._data?.reason;
+    if (note) note.textContent = reason === 'memory_unavailable' || reason === 'stopped' || reason === 'not_running'
+      ? tr('La memoria central no está en marcha.', 'The central memory is not running.')
+      : tr('La memoria central no ha podido contestar.', 'The central memory could not answer.');
+  }
+  // Old shared panels supply the app's home URL as an anchor. Resolve through the family opener on activation.
+  for (const anchor of links) anchor.setAttribute('href', '#related-card');
+});
+
+function openRelated(event) {
+  const anchor = event.composedPath().find((node) => node.dataset?.uri);
+  if (!anchor || ![0, 1].includes(event.button)) return;
+  const item = related._data?.items?.find((result) => result.uri === anchor.dataset.uri);
+  anchor.setAttribute('data-hoard-uri', anchor.dataset.uri);
+  if (item?.locator) anchor.setAttribute('data-hoard-locator', item.locator);
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  relatedOpener.open(anchor, { tab: event.button === 1 || event.ctrlKey || event.metaKey });
+}
+
+related.addEventListener('click', openRelated, true);
+related.addEventListener('auxclick', openRelated, true);
+$('related-jump').addEventListener('click', () => scrollToItem(related.shadowRoot?.querySelector('.head') || $('related-card')));
 
 // ------------------------------------------------------------------ project
-async function setProject(p, loadMesh = false) {
-  const changed = !state.project || state.project.id !== p.id;
+async function setProject(p) {
   state.project = p;
   store('last', p.id);
-  setRoute(p.id); drawRelated(p);
+  if (projectRoute.exec(location.hash)?.[1] !== p.id) setRoute(p.id);
+  drawRelated(p);
   if (state.color >= p.palette.length) state.color = 0;
-  $('project-title').textContent = `${p.name} · ${p.source.group}`;
-  $('empty').hidden = true; $('right').hidden = false;
-  if (loadMesh || changed) {
-    const buffer = await (await fetch(`/api/projects/${p.id}/figure.bin`)).arrayBuffer();
-    view.show(buffer);
-    await loadFaces();
-    state.over = null;
-    if (p.palette.length && state.tool === 'orbit') setTool('region');          // a coloured figure opens ready to be corrected by clicking
-  } else repaint();
-  drawPalette(); drawRefs(); drawDirector(); drawResult(); refreshButtons();
+  $('layout').classList.add('has-project');
+  $('project-title').textContent = p.name + ' ? ' + p.source.group;
+  $('empty').hidden = true;
+  $('right').hidden = false;
+  repaint();
+  drawPalette(); drawRefs(); drawDirector(); drawResult(); drawExports(); refreshButtons();
   $('reg-detail').value = String(p.detail || 3);
-  $('reg-count').textContent = `${p.regions} regiones`;
+  $('reg-count').textContent = p.regions + tr(' regiones', ' regions');
   document.querySelectorAll('#lib-list .item').forEach((n) => n.classList.toggle('active', n.title === p.source.path));
+}
+
+function drawExports() {
+  const records = state.project.exports || [];
+  const pid = state.project.id;
+  $('export-history').hidden = !records.length;
+  $('export-list').replaceChildren(...records.map((record) => {
+    const id = record.uri.split('/').pop();
+    return el('li', { id: 'export-' + id, tabindex: '-1' },
+      el('a', { href: '#/project/' + pid + '/export/' + id }, fmtDate(record.when)),
+      el('ul', {}, record.files.map((file) => el('li', { text: file }))));
+  }));
 }
 
 async function refreshProject(faces = 'labels') {
   if (!state.project) return;
-  const p = await call('project_get', { project_id: state.project.id });
-  state.project = p;
-  if (faces) await loadFaces(faces);
+  const current = state.project;
+  const [p, data] = await Promise.all([call('project_get', { project_id: current.id }), faces ? projectFaces(current.id, faces) : null]);
+  if (state.project !== current) return;
+  if (data) applyFaces(data);
   await setProject(p);
 }
 
@@ -390,14 +596,21 @@ function drawRefs() {
   const p = state.project;
   $('ref-count').textContent = p.sources.length ? `${p.sources.length}` : '';
   $('ref-list').replaceChildren(...p.sources.map((s) => el('div', { class: 'ref', title: s.path || s.name },
-    el('img', { loading: 'lazy', alt: s.name, src: `/api/projects/${p.id}/sources/${s.id}.png`, onclick: () => showRef(s) }),
+    el('button', { type: 'button', class: 'ref-preview', 'aria-label': tr('Ver referencia: ', 'View reference: ') + s.name,
+      onclick: () => showRef(s) }, el('img', { loading: 'lazy', alt: '', src: '/api/projects/' + p.id + '/sources/' + s.id + '.png' })),
     s.kind === 'model' ? el('span', { class: `badge ${s.good ? 'good' : 'poor'}`, text: s.good ? `encaja ${(s.fit * 100).toFixed(1)} %` : `otra pose ${(s.fit * 100).toFixed(1)} %` }) : null,
     el('button', { class: 'x', type: 'button', title: 'Quitar esta referencia', onclick: () => removeRef(s) }, '×'))));
 }
 
-function showRef(s) {
-  modal({ title: s.name, wide: true, body: [el('img', { class: 'sheet', src: `/api/projects/${state.project.id}/sources/${s.id}.png`, alt: s.name }),
-    s.kind === 'model' ? el('p', { text: s.good ? 'El modelo coincide con la figura: su color se puede pasar directamente.' : s.note }) : null, s.path ? el('small', { text: s.path }) : null] });
+function showRef(s, arrival = false) {
+  const pid = state.project.id;
+  setRoute(pid, '/reference/' + s.id);
+  const note = s.kind === 'model'
+    ? el('hoard-links', {}, el('p', { text: s.good ? tr('El modelo coincide con la figura: su color se puede pasar directamente.',
+      'The model matches the figure, so its colours can be transferred directly.') : s.note })) : null;
+  modal({ title: s.name, wide: true, body: [el('img', { class: 'sheet', src: '/api/projects/' + pid + '/sources/' + s.id + '.png', alt: s.name }),
+    note, s.path ? el('small', { text: s.path }) : null],
+    onOpen: arrival ? (dialog) => markArrival(dialog, s.name) : null });
 }
 
 async function removeRef(s) {
@@ -456,15 +669,17 @@ function drawDirector() {
 // ------------------------------------------------------------------ jobs
 function watchJob(job) {
   state.job = job.id;
+  state.jobProject = job.project_id;
+  if (state.project) drawRelated(state.project);
   $('job').hidden = false;
   refreshButtons();
   const tick = async () => {
     let j;
-    try { j = await call('job_status', { job_id: job.id }); } catch (err) { state.job = null; $('job').hidden = true; refreshButtons(); fail(err); return; }
+    try { j = await call('job_status', { job_id: job.id }); } catch (err) { state.job = null; state.jobProject = null; $('job').hidden = true; if (state.project) drawRelated(state.project); refreshButtons(); fail(err); return; }
     $('job-stage').textContent = j.stage;
     $('job-fill').style.width = `${Math.round(100 * j.progress)}%`;
     if (j.state === 'queued' || j.state === 'running') { setTimeout(tick, 900); return; }
-    state.job = null; $('job').hidden = true;
+    state.job = null; state.jobProject = null; $('job').hidden = true;
     if (j.state === 'error') toast(j.error, 'err', 12000);
     else if (j.state === 'cancelled') toast('Trabajo cancelado.');
     else {
@@ -472,7 +687,8 @@ function watchJob(job) {
       toast(r.method === 'model' ? `Color pasado del modelo «${r.source}»: ${r.colors} colores.` : `Coloreada por el modelo: ${r.colors} colores${r.character ? ` (${r.character})` : ''}.`, 'ok', 6000);
       if (state.what === 'clay' || state.what === 'regions') setWhat('color');
     }
-    if (state.project && state.project.id === j.project_id) await refreshProject('labels');
+    if (state.project?.id === j.project_id) await refreshProject('labels').catch(fail);
+    if (state.project) drawRelated(state.project);
     refreshButtons();
   };
   tick();
@@ -691,11 +907,28 @@ async function openSettings() {
 }
 
 // ------------------------------------------------------------------ wiring
-document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
-  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === t));
-  $('pane-library').hidden = t.dataset.tab !== 'library'; $('pane-projects').hidden = t.dataset.tab !== 'projects';
-  if (t.dataset.tab === 'projects') loadProjects();
-}));
+const tabs = [...document.querySelectorAll('.tab')];
+function selectTab(name, focus = false) {
+  for (const tab of tabs) {
+    const active = tab.dataset.tab === name;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    $(tab.getAttribute('aria-controls')).hidden = !active;
+    if (active && focus) scrollToItem(tab);
+  }
+  if (name === 'projects') loadProjects();
+}
+for (const tab of tabs) {
+  tab.addEventListener('click', () => selectTab(tab.dataset.tab));
+  tab.addEventListener('keydown', (event) => {
+    const target = { Home: tabs[0], End: tabs.at(-1), ArrowLeft: tabs.find((b) => b !== tab),
+      ArrowRight: tabs.find((b) => b !== tab) }[event.key];
+    if (!target) return;
+    event.preventDefault();
+    selectTab(target.dataset.tab, true);
+  });
+}
 let searchTimer = null;
 $('lib-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadLibrary(), 250); });
 $('lib-group').addEventListener('change', (ev) => { state.group = ev.target.value; store('group', state.group); loadLibrary(); });
@@ -769,10 +1002,9 @@ document.addEventListener('keydown', (ev) => {
     [state.status, state.settings] = await Promise.all([api('/api/status'), call('settings_get')]);
   } catch (err) { fail(err); }
   refreshButtons();
-  await loadLibrary();
-  const wanted = routeProject();        // an address (#/project/<id>) wins over the last project opened here
-  if (wanted) { try { await setProject(await call('project_get', { project_id: wanted }), true); } catch (err) { setRoute(null); fail(err); } }
-  const last = !state.project && store('last');
-  if (last) { try { await setProject(await call('project_get', { project_id: last }), true); } catch { store('last', null); } }
-  if (state.status && state.status.jobs && state.status.jobs.length) watchJob(state.status.jobs[0]);
+  if (state.status?.jobs?.length) watchJob(state.status.jobs[0]);
+  const library = loadLibrary();
+  if (location.hash) await routeAddress();
+  else if (store('last')) await openProject(store('last'));
+  await library;
 })();

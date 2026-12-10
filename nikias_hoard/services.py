@@ -19,7 +19,7 @@ from typing import Any, Optional
 import numpy as np
 from scipy.spatial import cKDTree
 
-from . import __version__, director
+from . import __version__, director, family_related
 from .config import FORMATS, Config, Settings
 from .engine import blender, export, export_parts, labels as lab, mesh as meshes, modelio, palette as pal, printable, regions as reg, render, solids, source
 from .errors import NikiasError
@@ -157,7 +157,7 @@ class Services:
                     except OSError:
                         continue
                     e = extra.get(low, {"variants": [], "parts": []})
-                    entries.append({"path": str(full), "name": full.stem, "group": group, "size_mb": round(size / 1e6, 1),
+                    entries.append({"uri": family_related.figure_uri(full), "path": str(full), "name": full.stem, "group": group, "size_mb": round(size / 1e6, 1),
                                     "variants": e["variants"], "parts": e["parts"], "photo": low in photos,
                                     "project_id": used.get(str(full).lower(), "")})
                 if len(entries) >= 20000:
@@ -168,6 +168,13 @@ class Services:
             self._library = lib
             self._photos = photos
         return lib
+
+    def library_figure(self, figure_id: str) -> dict[str, Any]:
+        uri = family_related.FIGURE_PREFIX + figure_id
+        for entry in self.library()["entries"]:
+            if entry["uri"] == uri and Path(entry["path"]).is_file():
+                return entry
+        raise NikiasError("not_found", "No encuentro esa figura en la biblioteca.")
 
     @staticmethod
     def _photo_index(dirs: list[str]) -> dict[str, str]:
@@ -277,12 +284,17 @@ class Services:
         painted = fig.labels != UNSET
         project["colored_share"] = round(float(fig.mesh.areas[painted].sum() / max(fig.mesh.areas.sum(), 1e-30)), 4)
         project["colors"] = lab.stats(fig.labels, fig.mesh, k) if k else []
+        project["uri"] = family_related.project_uri(pid)
+        for ref in project.get("sources", []):
+            ref["uri"] = family_related.reference_uri(pid, ref["id"])
+        for record in project.get("exports", []):
+            record["uri"] = family_related.export_uri(pid, record)
         project["can_undo"] = len(fig.undo)
         project["has_model_colors"] = fig.rgb is not None
         return project
 
     def projects(self) -> list[dict[str, Any]]:
-        return [{"id": p["id"], "name": p["name"], "group": p.get("source", {}).get("group", ""), "updated": p.get("updated"),
+        return [{"id": p["id"], "uri": family_related.project_uri(p["id"]), "name": p["name"], "group": p.get("source", {}).get("group", ""), "updated": p.get("updated"),
                  "palette": [c["hex"] for c in p.get("palette", [])], "method": p.get("method", ""), "faces": p.get("mesh", {}).get("faces", 0)}
                 for p in self.store.list()]
 
@@ -906,9 +918,10 @@ class Services:
             lines.append(f"Color {k + 1}: {_name_of(c)} {c['hex']}")
         legend.write_text("\n".join(lines) + "\n", encoding="utf-8")
         files.append(str(legend))
-        project["exports"] = [{"when": time.time(), "folder": str(out_dir), "files": [Path(f).name for f in files]}] + project.get("exports", [])[:4]
+        record = {"id": uuid.uuid4().hex, "when": time.time(), "folder": str(out_dir), "files": [Path(f).name for f in files]}
+        project["exports"] = [record, *project.get("exports", [])[:4]]
         self.store.save(project)
-        return {"folder": str(out_dir), "files": files, "variants": done_variants, "variants_failed": failed, "uncolored_faces": unset,
+        return {"uri": family_related.export_uri(pid, record), "folder": str(out_dir), "files": files, "variants": done_variants, "variants_failed": failed, "uncolored_faces": unset,
                 "printability": printability, "pieces": [Path(f).name for f in piece_files],
                 "note": "Las caras sin colorear salen con el color 1." if unset else ""}
 

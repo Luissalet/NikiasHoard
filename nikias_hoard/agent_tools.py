@@ -54,6 +54,10 @@ class ScanArgs(BaseModel):
     offset: int = Field(0, ge=0)
 
 
+class FigureId(BaseModel):
+    figure_id: str = Field(..., pattern=r"^[a-f0-9]{24}$")
+
+
 class CreateArgs(BaseModel):
     source: str = Field(..., min_length=1, max_length=1000, description="Path on this PC of the figure's STL (as library_scan lists it).")
     name: str = Field("", max_length=120)
@@ -201,6 +205,8 @@ TOOLS = [
     Tool("library_scan", _d("The print figures (STL) in the user's library folders, with their variants and loose pieces.",
                             "A figure's 'flat' and 'pivot' cuts and its base are listed inside it, not as figures.", "biblioteca, figuras, listar"),
          ScanArgs, ann(read_only=True), _scan),
+    Tool("library_get", _d("Find a library figure by the opaque ID in its family address."), FigureId,
+         ann(read_only=True), lambda s, a: s.library_figure(a.figure_id)),
     Tool("project_create", _d("Open a figure: weld it, cut it into regions and start a project. Opening the same STL again returns its project.",
                               synonyms="abrir figura, nuevo proyecto"), CreateArgs, ann(draft_safe=True, idempotent=True),
          lambda s, a: s.create_project(a.source, a.name), timeout_s=600),

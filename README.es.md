@@ -84,7 +84,7 @@ se miden en proporción a la figura.
 
 ## Conexión con Faustus y Hoard Hub
 
-**Direcciones de familia.** `faustus-plugin.json` declara `x-family.open`, de modo que la paleta y la búsqueda del Hub abren el elemento exacto: `hoard://nikias/project/<id>` (y `hoard://nikias/export/<id>` para lo exportado) abre el proyecto de la figura en `/#/project/<id>`; la página conserva esa dirección mientras está abierto. Con él abierto aparece **Relacionado en la familia**: lo que guardan las demás Hoards sobre él (enlaces guardados, diseños, publicaciones). El servidor arma la consulta solo con el nombre guardado (más la colección cuando la hay), siempre en la esfera personal, envíe lo que envíe la página; un elemento desconocido no pregunta nada.
+**Direcciones de familia.** El Hub puede abrir una figura, proyecto, referencia o exportaci?n concretos. Una direcci?n de exportaci?n antigua abre la ?ltima exportaci?n cuando existe. La llegada enfoca y marca el destino. Un proyecto abierto consulta **Relacionado en la familia** a partir de su nombre y colecci?n.
 
 El relevo de producción parte de una malla cerrada y genera un 3MF coloreado. Para laminar a través del Hub,
 usa `result_export` con `formats=["orca"]` e indica al laminador los perfiles de filamento en el orden de la paleta.

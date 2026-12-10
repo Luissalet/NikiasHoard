@@ -24,7 +24,10 @@
   "x-family": {
     "open": [
       {"uri": "hoard://nikias/project/{id}", "path": "/#/project/{id}"},
-      {"uri": "hoard://nikias/export/{id}", "path": "/#/project/{id}"}
+      {"uri": "hoard://nikias/figure/{id}", "path": "/#/figure/{id}"},
+      {"uri": "hoard://nikias/reference/{project}/{id}", "path": "/#/project/{project}/reference/{id}"},
+      {"uri": "hoard://nikias/export/{project}/{id}", "path": "/#/project/{project}/export/{id}"},
+      {"uri": "hoard://nikias/export/{id}", "path": "/#/project/{id}/export"}
     ],
     "isolated_instance": {
       "data_env": "NIKIAS_DATA_DIR",
@@ -116,8 +119,6 @@
   },
   "x-knowledge": {
     "writes": [],
-    "events": [
-      "nikias.export.completed"
-    ]
+    "events": []
   }
 }

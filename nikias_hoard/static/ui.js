@@ -1,4 +1,5 @@
 // Small helpers shared by every module: requests, toasts, dialogs and formatting.
+import { lang, tr } from '/i18n.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -8,7 +9,6 @@ export function el(tag, attrs = {}, ...children) {
     if (v === undefined || v === null || v === false) continue;
     if (k === 'class') node.className = v;
     else if (k === 'text') node.textContent = v;
-    else if (k === 'html') node.innerHTML = v;
     else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
     else if (k === 'dataset') Object.assign(node.dataset, v);
     else if (v === true) node.setAttribute(k, '');
@@ -69,10 +69,10 @@ export function fail(err) {
 // ------------------------------------------------------------------ dialogs
 // A modal built on <dialog>: `body` is a node (or nodes), `buttons` [{label, value, kind}]; resolves the value
 // (or null on Escape / Cancelar). `onOpen(dialog)` runs after it is shown.
-export function modal({ title, body, buttons = [{ label: 'Cerrar', value: null }], wide = false, onOpen, validate }) {
+export function modal({ title, body, buttons = [{ label: tr('Cerrar', 'Close'), value: null }], wide = false, onOpen, validate }) {
   return new Promise((resolve) => {
     const form = el('form', { method: 'dialog', class: 'dlg-form' });
-    form.append(el('h2', { text: title }));
+    form.append(el('h2', { id: 'dialog-title', text: title }));
     const content = el('div', { class: 'dlg-body' });
     for (const n of [].concat(body || [])) if (n) content.append(n);
     form.append(content);
@@ -81,7 +81,7 @@ export function modal({ title, body, buttons = [{ label: 'Cerrar', value: null }
       actions.append(el('button', { class: `btn ${b.kind || ''}`, value: b.value === null ? '__null' : String(b.value), type: 'submit' }, b.label));
     }
     form.append(actions);
-    const dlg = el('dialog', { class: `dialog${wide ? ' wide' : ''}` }, form);
+    const dlg = el('dialog', { 'aria-labelledby': 'dialog-title', class: `dialog${wide ? ' wide' : ''}` }, form);
     document.body.append(dlg);
     let result = null;
     form.addEventListener('submit', (ev) => {
@@ -98,30 +98,30 @@ export function modal({ title, body, buttons = [{ label: 'Cerrar', value: null }
   });
 }
 
-export async function confirmBox(title, text, okLabel = 'Aceptar', danger = false) {
+export async function confirmBox(title, text, okLabel = tr('Aceptar', 'OK'), danger = false) {
   const r = await modal({ title, body: el('p', { text }), buttons: [
-    { label: 'Cancelar', value: null }, { label: okLabel, value: 'ok', kind: danger ? 'danger-solid' : 'primary' }] });
+    { label: tr('Cancelar', 'Cancel'), value: null }, { label: okLabel, value: 'ok', kind: danger ? 'danger-solid' : 'primary' }] });
   return !!r;
 }
 
-export async function askText(title, label, value = '', okLabel = 'Aceptar') {
+export async function askText(title, label, value = '', okLabel = tr('Aceptar', 'OK')) {
   const input = el('input', { type: 'text', name: 'v', value, maxlength: '120', required: true, autocomplete: 'off' });
   const r = await modal({ title, body: el('label', { class: 'field' }, el('span', { text: label }), input),
-    buttons: [{ label: 'Cancelar', value: null }, { label: okLabel, value: 'ok', kind: 'primary' }],
+    buttons: [{ label: tr('Cancelar', 'Cancel'), value: null }, { label: okLabel, value: 'ok', kind: 'primary' }],
     onOpen: () => { input.focus(); input.select(); },
     validate: () => (input.value.trim() ? '' : 'Escribe un nombre.') });
   return r ? input.value.trim() : null;
 }
 
 // ------------------------------------------------------------------ formatting
-export const nf = new Intl.NumberFormat('es-ES');
+export const nf = new Intl.NumberFormat(lang);
 
 export function fmtDate(ts) {
   if (!ts) return '';
   const d = new Date(ts * 1000);
   const today = new Date();
-  const hm = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  return d.toDateString() === today.toDateString() ? `hoy ${hm}` : `${d.toLocaleDateString('es-ES')} ${hm}`;
+  const hm = d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return d.toDateString() === today.toDateString() ? `${tr('hoy', 'today')} ${hm}` : `${d.toLocaleDateString(lang)} ${hm}`;
 }
 
 export function download(url) {

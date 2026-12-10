@@ -18,6 +18,7 @@
       <span class="brand-name">Nikias's Hoard</span>
     </div>
     <div class="project-title" id="project-title"></div>
+    <button class="btn small" id="related-jump" type="button" aria-controls="related-card" hidden>Relacionado</button>
     <div class="job" id="job" hidden>
       <span class="job-stage" id="job-stage"></span>
       <span class="job-bar"><span id="job-fill"></span></span>
@@ -27,13 +28,13 @@
     <button class="btn small" id="btn-settings" title="Carpetas, colores por figura y formatos de exportación">Ajustes</button>
   </header>
 
-  <main class="layout">
-    <aside class="side left">
-      <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="library" role="tab">Biblioteca</button>
-        <button class="tab" data-tab="projects" role="tab">Proyectos</button>
+  <main class="layout" id="layout">
+    <aside class="side left" id="browser">
+      <div class="tabs" role="tablist" aria-label="Figuras y proyectos">
+        <button class="tab active" data-tab="library" role="tab" id="tab-library" aria-selected="true" aria-controls="pane-library">Biblioteca</button>
+        <button class="tab" data-tab="projects" role="tab" id="tab-projects" aria-selected="false" aria-controls="pane-projects" tabindex="-1">Proyectos</button>
       </div>
-      <div class="pane" id="pane-library">
+      <div class="pane" id="pane-library" role="tabpanel" aria-labelledby="tab-library">
         <div class="row">
           <input type="search" id="lib-search" class="input" placeholder="Buscar una figura" aria-label="Buscar en la biblioteca">
           <button class="btn small" id="lib-refresh" title="Volver a leer las carpetas">Releer</button>
@@ -41,12 +42,16 @@
         <select id="lib-group" class="input" aria-label="Colección"></select>
         <div id="lib-list" class="list"></div>
       </div>
-      <div class="pane" id="pane-projects" hidden>
+      <div class="pane" id="pane-projects" role="tabpanel" aria-labelledby="tab-projects" hidden>
         <div id="project-list" class="list"></div>
       </div>
     </aside>
 
-    <section class="center">
+    <section class="center" id="studio" tabindex="-1" aria-labelledby="project-title">
+      <div class="address-message" id="address-message" tabindex="-1" hidden>
+        <h1 id="address-error"></h1>
+        <button class="btn" type="button" id="address-list">Ver proyectos</button>
+      </div>
       <div class="viewbar">
         <div class="seg" id="view-seg" role="group" aria-label="Qué se ve">
           <button data-what="color" class="active" title="Los colores de la paleta">Color</button>
@@ -73,9 +78,16 @@
           <h1>Elige una figura de la biblioteca</h1>
           <p>Nikias reparte unos pocos colores por la figura a partir de un modelo con texturas, de imágenes de referencia o de lo que decida el modelo de visión, y la deja en un 3MF que el laminador abre ya pintado.</p>
         </div>
-        <div class="loading" id="loading" hidden>Cargando la figura…</div>
+        <div class="loading" id="loading" role="status" hidden>Cargando la figura…</div>
       </div>
       <div class="resultbar" id="resultbar"></div>
+      <details class="export-history" id="export-history" hidden>
+        <summary>Exportaciones</summary>
+        <ol id="export-list"></ol>
+      </details>
+      <section id="related-card" tabindex="-1" hidden>
+        <hoard-related id="related" limit="6"></hoard-related>
+      </section>
     </section>
 
     <aside class="side right" id="right" hidden>
@@ -106,15 +118,13 @@
             <option value="1">1 · partes grandes</option><option value="2">2</option><option value="3">3 · medio</option><option value="4">4</option><option value="5">5 · cada línea grabada</option>
           </select></label>
       </section>
-      <section id="related-card">
-        <hoard-related id="related" lang="es" limit="6"></hoard-related>
-      </section>
       <section class="card" id="director-card" hidden>
         <h2>Lo que decidió el modelo <small id="director-model"></small></h2>
         <div id="director-log" class="dlog"></div>
       </section>
     </aside>
   </main>
+  <div id="arrival-status" class="sr-only" role="status" aria-atomic="true"></div>
   <div id="toasts" class="toasts"></div>
   <script type="module" src="/api/family/related.js"></script>
   <script type="module" src="/app.js"></script>
