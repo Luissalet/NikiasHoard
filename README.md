@@ -15,16 +15,11 @@ untouched. Region and patch thresholds and the browser brush size are measured r
 
 ## What it does
 
-Use **Import figure** to open an STL or continue editing the mesh, palette and face colours of a painted 3MF.
-Select several library figures to colour them as a batch, review each project and retry failures individually.
-Save named colouring versions, compare them with the current face colours and restore a palette and paint together.
-Reuse the colours and names from another project and remap the painted faces by nearest colour or palette slot.
-Compare the original and painted figure side by side before exporting.
-
 - **Library.** Set the folders where you keep your figures. The library groups STL figures by folder and lets you
   search by name or filter by collection. It skips `Multicolor` folders and shows a photo when a photo folder has one of the same name. With the default suffixes, files named
   `<figure> flat.stl` and `<figure> pivot.stl` are variants. `<figure> base.stl` and other matching pieces appear under
   the main figure when they belong to it.
+- **Import and batch.** Import an STL or a painted 3MF and keep editing its palette and face colours. Select several library figures, review each project and retry failures individually.
 - **Project.** Opening a figure welds its triangles, measures it and cuts it into regions. Nikias stores the project
   separately and reopens it when you choose the same STL again. It accepts up to six million triangles after welding.
 - **Regions**: a fused figure has no materials, but where two parts meet (a sleeve against an arm, a glove against
@@ -72,6 +67,8 @@ Compare the original and painted figure side by side before exporting.
   a standard-colour 3MF (`color`), an OBJ with one material per colour, or one STL surface per colour. The export
   includes a text palette. Flat and pivot variants that align with the figure can inherit its colours. Files go
   to `Multicolor` next to the figure, or to a collection subfolder under the configured export folder.
+  Set a print height in millimetres to scale the output uniformly and preview its dimensions.
+- **Colouring versions.** Save and restore named palettes and face colours, or reuse a palette from another project. Compare the original and painted figure before exporting.
 - **Separate meshes by colour.** The 3MF export can write a mesh per colour as objects (`parts`), parts of one
   object (`parts-bambu`), or volumes of one object (`parts-prusa`). The colour with the largest surface area
   forms the core. The other colours form skins with an adjustable depth that tapers in thin areas.
@@ -81,7 +78,6 @@ Compare the original and painted figure side by side before exporting.
   wrong way, shells pointing inwards, repeated and empty faces and dust, and its loose pieces are listed with
   those that would hang in the air. By default, exporting solids repairs the surface (repeated and empty faces and
   dust dropped, inverted outer shells reoriented, recognised open rims closed). The export dialog can preview
-Set a print height in millimetres to scale the output uniformly and preview its dimensions.
   the repair report before writing files. When the main mesh has multiple separate pieces of at least 20
   triangles, **Exportar** can also write each of those pieces as its own STL standing on the plate.
 
@@ -105,6 +101,9 @@ catalogue. `figure_look` and `source_look` return images through MCP.
 | Library and projects | `status`, `library_scan`, `project_create`, `project_list`, `project_get`, `project_rename`, `project_delete` |
 | References | `source_find`, `source_fetch`, `source_add`, `source_remove`, `source_look` |
 | Colouring | `regions_set`, `color_start`, `job_status`, `job_cancel` |
+| Batches | `batch_start`, `batch_status`, `batch_retry` |
+| Versions and palettes | `version_list`, `version_save`, `version_compare`, `version_restore`, `palette_copy` |
+| Family | `family_import`, `family_send_export`, `publish_to_memory` |
 | Palette and paint | `palette_set`, `paint`, `paint_undo`, `clean` |
 | Views and files | `figure_look`, `result_export`, `print_check` |
 | Settings | `settings_get`, `settings_set` |

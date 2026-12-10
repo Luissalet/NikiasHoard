@@ -15,16 +15,11 @@ se miden en proporción a la figura.
 
 ## Qué hace
 
-Usa **Importar figura** para abrir un STL o continuar con la malla, la paleta y los colores por triángulo de un 3MF pintado.
-Selecciona varias figuras de la biblioteca para colorearlas en lote, revisar cada proyecto y reintentar cada fallo.
-Guarda versiones del coloreado, compáralas con el estado actual y recupera la paleta y la pintura juntas.
-Reutiliza la paleta de otro proyecto y reasigna las caras pintadas por color parecido o por posición. La exportación permite indicar una altura en milímetros y ver sus dimensiones.
-Compara la figura original y la coloreada lado a lado antes de exportar.
-
 - **Biblioteca.** Indica las carpetas con las figuras. La biblioteca agrupa las figuras STL por carpeta y permite
   buscar por nombre o filtrar por colección. Omite las carpetas `Multicolor` y muestra la foto si hay una con el mismo nombre en las carpetas de fotos. Con los sufijos
   predeterminados, `<figura> flat.stl` y `<figura> pivot.stl` son variantes. `<figura> base.stl` y las demás piezas
   que reconoce como sueltas aparecen dentro de su figura principal.
+- **Importación y lotes.** Importa un STL o un 3MF pintado y conserva su paleta y pintura. Selecciona varias figuras para colorearlas juntas y revisar o reintentar cada una.
 - **Proyecto.** Al abrir una figura, Nikias suelda sus triángulos, la mide y la corta en regiones. Guarda el proyecto
   por separado y vuelve a abrirlo al elegir el mismo STL. Admite hasta seis millones de triángulos después del soldado.
 - **Regiones**: una figura fundida no tiene materiales, pero donde se juntan dos partes (una manga con un brazo, un
@@ -75,6 +70,8 @@ Compara la figura original y la coloreada lado a lado antes de exportar.
   La exportación incluye la paleta en texto. Las variantes flat y pivot que encajan con la figura pueden heredar
   sus colores. Los archivos se guardan en `Multicolor` junto a la figura o en una subcarpeta de su colección
   dentro de la carpeta de exportación configurada.
+  Indica la altura en milímetros para escalar la salida de forma uniforme y ver sus dimensiones.
+- **Versiones del coloreado.** Guarda versiones de la paleta y la pintura o usa la paleta de otro proyecto. Compara la figura original y la coloreada antes de exportar.
 - **Mallas separadas por color.** La exportación 3MF puede guardar una malla por color como objetos (`parts`),
   piezas de un objeto (`parts-bambu`) o volúmenes de un objeto (`parts-prusa`). El color con más superficie forma
   el núcleo. Los demás colores forman capas exteriores de grosor configurable, que se reducen en zonas finas.
@@ -108,6 +105,9 @@ el puerto 5252 por defecto y comprueba `GET /api/health`. El estudio y el puente
 | Biblioteca y proyectos | `status`, `library_scan`, `project_create`, `project_list`, `project_get`, `project_rename`, `project_delete` |
 | Referencias | `source_find`, `source_fetch`, `source_add`, `source_remove`, `source_look` |
 | Coloreado | `regions_set`, `color_start`, `job_status`, `job_cancel` |
+| Lotes | `batch_start`, `batch_status`, `batch_retry` |
+| Versiones y paletas | `version_list`, `version_save`, `version_compare`, `version_restore`, `palette_copy` |
+| Familia | `family_import`, `family_send_export`, `publish_to_memory` |
 | Paleta y pintura | `palette_set`, `paint`, `paint_undo`, `clean` |
 | Vistas y archivos | `figure_look`, `result_export`, `print_check` |
 | Ajustes | `settings_get`, `settings_set` |
