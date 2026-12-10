@@ -370,7 +370,7 @@ async function loadProjects() {
     const { projects } = await call('project_list');
     if (request !== projectListRequest) return;
     status.hidden = true;
-    $('project-list').replaceChildren(...(projects.length ? projects.map((p) => el('div', { class: `item${state.project && state.project.id === p.id ? ' active' : ''}` },
+    $('project-list').replaceChildren(...(projects.length ? projects.map((p) => el('div', { dataset: { project: p.id }, class: `item${state.project && state.project.id === p.id ? ' active' : ''}` },
       el('button', { class: 'item', type: 'button', onclick: () => openProject(p.id) },
         el('span', { class: 'name' }, p.name, el('br'), el('small', { text: `${p.group} · ${p.palette.length ? `${p.palette.length} colores` : 'sin colorear'}` }))),
       el('button', { class: 'btn small danger', type: 'button', title: 'Borrar el proyecto (la figura no se toca)', onclick: () => removeProject(p) }, '×')))
@@ -671,6 +671,8 @@ async function setProject(p) {
         }
       } }, (index + 1) + ' · ' + name));
   }));
+  document.querySelectorAll('#project-list [data-project]').forEach((row) =>
+    row.classList.toggle('active', row.dataset.project === p.id));
   document.querySelectorAll('#lib-list .item').forEach((n) => n.classList.toggle('active', n.title === p.source.path));
 }
 
