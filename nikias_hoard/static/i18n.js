@@ -4,6 +4,10 @@ export const lang = /^en(?:-|$)/i.test(requested) ? 'en' : 'es';
 export const tr = (es, en) => lang === 'en' ? en : es;
 
 const english = {
+  "Seleccionar figuras": "Select figures",
+  "Colores por figura": "Colours per figure",
+  "Colorear selecci?n": "Colour selection",
+  "Coloreado por lotes": "Batch colouring",
   "Importar figura": "Import figure",
   "Cancelar": "Cancel",
   "Procedimientos de la biblioteca de skills que reciben los agentes que se conectan a esta app": "Procedures from the skills library for agents connected to this app",

@@ -184,3 +184,10 @@ img.sheet { width: 100%; border-radius: 8px; border: 1px solid var(--hoard-borde
   .toasts { left: 60px; right: 12px; }
   .dlg-actions { flex-wrap: wrap; }
 }
+
+.batch-choice { display: flex; align-items: center; gap: 8px; }
+.batch-choice .item { flex: 1; min-width: 0; }
+#batch-colors { width: 70px; }
+#batch-results { margin: 8px; }
+.batch-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 6px; }
+.batch-item .hint { width: 100%; }

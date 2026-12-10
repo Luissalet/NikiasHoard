@@ -42,10 +42,20 @@
         <div class="row">
           <button class="btn" type="button" id="figure-import">Importar figura</button>
           <input type="file" id="figure-file" accept=".stl,.3mf" hidden>
+          <button class="btn" type="button" id="batch-select" aria-pressed="false">Seleccionar figuras</button>
         </div>
         <select id="lib-group" class="input" aria-label="Colección"></select>
+        <div class="row" id="batch-toolbar" hidden>
+          <input type="number" id="batch-colors" class="input" min="2" max="16" aria-label="Colores por figura">
+          <button class="btn primary" type="button" id="batch-start" disabled>Colorear selecci?n</button>
+        </div>
         <div id="lib-list" class="list"></div>
       </div>
+      <section id="batch-results" class="card" hidden>
+        <h2>Coloreado por lotes</h2>
+        <p id="batch-progress" role="status"></p>
+        <div id="batch-items"></div>
+      </section>
       <div class="pane" id="pane-projects" role="tabpanel" aria-labelledby="tab-projects" hidden>
         <div id="project-list" class="list"></div>
       </div>

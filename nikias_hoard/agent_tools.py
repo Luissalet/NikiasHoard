@@ -42,6 +42,19 @@ class ProjectId(BaseModel):
     project_id: str = Field(..., min_length=1, max_length=64)
 
 
+class BatchStartArgs(BaseModel):
+    figure_ids: list[str] = Field(..., min_length=1, description="Opaque figure IDs from library_scan.")
+    colors: int = Field(0, ge=0, le=16, description="Shared palette size. Zero uses the setting.")
+
+
+class BatchId(BaseModel):
+    batch_id: str
+
+
+class BatchRetryArgs(BatchId):
+    figure_id: str
+
+
 class JobId(BaseModel):
     job_id: str = Field(..., min_length=1, max_length=64)
 
@@ -236,6 +249,12 @@ TOOLS = [
     Tool("color_start", _d("Colour the figure in the background from its references. Returns a job id for job_status.",
                            "Replaces the current colouring (paint_undo brings it back).", "colorear, pintar con IA, pasar texturas"),
          ColorArgs, ann(draft_safe=True), lambda s, a: s.start_color(a.project_id, a.mode, a.colors, a.wish, a.source_id, a.rounds)),
+    Tool("batch_start", _d("Queue a selection of library figures for colouring and report each project and job."),
+         BatchStartArgs, ann(draft_safe=True), lambda s, a: s.start_batch(a.figure_ids, a.colors), timeout_s=900),
+    Tool("batch_status", _d("Read a colouring batch, with progress and errors for each figure."),
+         BatchId, ann(read_only=True), lambda s, a: s.batch(a.batch_id)),
+    Tool("batch_retry", _d("Retry a failed or cancelled figure without starting the rest of the batch again."),
+         BatchRetryArgs, ann(draft_safe=True), lambda s, a: s.retry_batch_item(a.batch_id, a.figure_id), timeout_s=600),
     Tool("job_status", _d("State of a job: queued, running (stage and progress), done (with result), cancelled or error."), JobId, ann(read_only=True),
          lambda s, a: s.job(a.job_id)),
     Tool("job_cancel", _d("Cancel a queued or running job; it stops at its next step and the previous colouring stays."), JobId, ann(draft_safe=True),

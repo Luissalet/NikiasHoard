@@ -16,6 +16,7 @@ untouched. Region and patch thresholds and the browser brush size are measured r
 ## What it does
 
 Use **Import figure** to open an STL or continue editing the mesh, palette and face colours of a painted 3MF.
+Select several library figures to colour them as a batch, review each project and retry failures individually.
 
 - **Library.** Set the folders where you keep your figures. The library groups STL figures by folder and lets you
   search by name or filter by collection. It skips `Multicolor` folders and shows a photo when a photo folder has one of the same name. With the default suffixes, files named

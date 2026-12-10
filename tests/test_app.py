@@ -566,3 +566,26 @@ def test_import_painted_3mf_keeps_face_colours_and_reuses_uploaded_project(clien
     exported = threemf_read.read_3mf(Path(out["files"][0]))
     np.testing.assert_array_equal(exported["labels"], labels)
     np.testing.assert_array_equal(exported["F"], mesh.F)
+
+def test_batch_keeps_failed_figures_independent_and_retries_them(client, monkeypatch):
+    from nikias_hoard import director
+
+    svc = client.app.state.services
+    monkeypatch.setattr(svc.llm, "status", lambda: {"available": True})
+    attempted = []
+
+    def color(service, project_id, say, params):
+        attempted.append(project_id)
+        if len(attempted) == 1:
+            from nikias_hoard.errors import NikiasError
+            raise NikiasError("invalid", "Synthetic colouring failure")
+        return {"project_id": project_id, "colors": params["colors"]}
+
+    monkeypatch.setattr(director, "run", color)
+    ids = [e["uri"].rsplit("/", 1)[-1] for e in call(client, "library_scan")["entries"]]
+    batch = call(client, "batch_start", figure_ids=ids, colors=3)
+    assert [item["job"]["state"] for item in batch["items"]] == ["error", "done"]
+    batch = call(client, "batch_retry", batch_id=batch["id"], figure_id=ids[0])
+    assert [item["job"]["state"] for item in batch["items"]] == ["done", "done"]
+    assert attempted == [batch["items"][0]["project_id"], batch["items"][1]["project_id"], batch["items"][0]["project_id"]]
+    assert call(client, "batch_status", batch_id=batch["id"]) == batch

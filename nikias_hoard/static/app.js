@@ -222,6 +222,74 @@ async function loadFaces(which = 'both') {
 
 // ------------------------------------------------------------------ library
 let libraryRequest = 0;
+const batchSelection = new Set();
+let batchTimer;
+
+function drawBatch(batch) {
+  clearTimeout(batchTimer);
+  const items = batch.items;
+  const labels = {
+    queued: tr('En cola', 'Queued'), running: tr('Coloreando', 'Colouring'), done: tr('Listo', 'Ready'),
+    error: tr('Error', 'Error'), cancelled: tr('Cancelado', 'Cancelled')
+  };
+  const stateOf = (item) => item.job?.state || 'error';
+  $('batch-results').hidden = false;
+  const done = items.filter((item) => stateOf(item) === 'done').length;
+  $('batch-progress').textContent = tr(done + ' de ' + items.length + ' listas', done + ' of ' + items.length + ' ready');
+  $('batch-items').replaceChildren(...items.map((item) => {
+    const status = stateOf(item);
+    const label = item.name || tr('Figura no disponible', 'Figure unavailable');
+    return el('div', { class: 'batch-item' },
+      item.project_id ? el('button', { type: 'button', class: 'btn small', onclick: () => openProject(item.project_id) }, label) : el('span', {}, label),
+      el('small', {}, labels[status], status === 'running' ? ' ' + Math.round(item.job.progress * 100) + '%' : ''),
+      item.error || item.job?.error ? el('small', { class: 'hint' }, item.error || item.job.error) : null,
+      ['error', 'cancelled'].includes(status) ? el('button', { type: 'button', class: 'btn small', onclick: async (event) => {
+        event.currentTarget.disabled = true;
+        try { drawBatch(await call('batch_retry', { batch_id: batch.id, figure_id: item.figure_id })); }
+        catch (err) { fail(err); refreshBatch(batch.id); }
+      } }, tr('Reintentar', 'Retry')) : null);
+  }));
+  if (items.some((item) => ['queued', 'running'].includes(stateOf(item)))) {
+    batchTimer = setTimeout(() => refreshBatch(batch.id), 1500);
+  }
+}
+
+async function refreshBatch(id) {
+  try {
+    const batch = await call('batch_status', { batch_id: id });
+    if (store('batch') === id) drawBatch(batch);
+  } catch (err) {
+    if (err.status === 404) store('batch', null);
+    else fail(err);
+  }
+}
+
+$('batch-select').addEventListener('click', () => {
+  const toolbar = $('batch-toolbar');
+  toolbar.hidden = !toolbar.hidden;
+  $('batch-select').setAttribute('aria-pressed', String(!toolbar.hidden));
+  if (toolbar.hidden) batchSelection.clear();
+  $('batch-start').disabled = !batchSelection.size;
+  if (state.library) drawLibrary();
+});
+$('batch-start').addEventListener('click', async () => {
+  const button = $('batch-start');
+  button.disabled = true;
+  button.textContent = tr('Preparando lote?', 'Preparing batch?');
+  try {
+    const batch = await call('batch_start', { figure_ids: [...batchSelection], colors: Number($('batch-colors').value) || 0 });
+    store('batch', batch.id);
+    $('batch-select').click();
+    selectTab('projects');
+    drawBatch(batch);
+  } catch (err) {
+    fail(err);
+  } finally {
+    button.textContent = tr('Colorear selecci?n', 'Colour selection');
+    button.disabled = !batchSelection.size;
+  }
+});
+
 async function loadLibrary(refresh = false) {
   const request = ++libraryRequest;
   try {
@@ -250,10 +318,19 @@ function drawLibrary(focusEntry = null) {
   for (const e of entries) {
     if (e.group !== group) { group = e.group; list.append(el('div', { class: 'group', text: group })); }
     const extra = [e.variants.length ? `${e.variants.length} variante${e.variants.length > 1 ? 's' : ''}` : '', e.parts.length ? `${e.parts.length} pieza${e.parts.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-    list.append(el('button', { class: `item${state.project && state.project.source.path === e.path ? ' active' : ''}`, type: 'button', title: e.path, dataset: { figure: e.uri.split('/').pop() }, onclick: () => openEntry(e) },
+    const item = el('button', { class: `item${state.project && state.project.source.path === e.path ? ' active' : ''}`, type: 'button', title: e.path, dataset: { figure: e.uri.split('/').pop() }, onclick: () => openEntry(e) },
       e.photo ? el('img', { class: 'thumb', loading: 'lazy', alt: '', src: `/api/library/photo?name=${encodeURIComponent(e.name)}` }) : el('span', { class: 'thumb' }),
       el('span', { class: 'name' }, e.name, el('br'), el('small', { text: extra || `${e.size_mb} MB` })),
-      e.project_id ? el('span', { class: 'tag done', text: 'abierta' }) : null));
+      e.project_id ? el('span', { class: 'tag done', text: tr('abierta', 'open') }) : null);
+    if ($('batch-toolbar').hidden) list.append(item);
+    else list.append(el('div', { class: 'batch-choice' },
+      el('input', { type: 'checkbox', checked: batchSelection.has(e.uri.split('/').pop()), 'aria-label': e.name,
+        onchange: (event) => {
+          const id = e.uri.split('/').pop();
+          if (event.target.checked) batchSelection.add(id);
+          else batchSelection.delete(id);
+          $('batch-start').disabled = !batchSelection.size;
+        } }), item));
   }
   if (lib.count > lib.entries.length) list.append(el('div', { class: 'hint' }, `Se muestran ${lib.entries.length} de ${nf.format(lib.count)}: afina la búsqueda.`));
 }
@@ -1025,6 +1102,7 @@ document.addEventListener('keydown', (ev) => {
     [state.status, state.settings] = await Promise.all([api('/api/status'), call('settings_get')]);
   } catch (err) { fail(err); }
   refreshButtons();
+  if (store('batch')) refreshBatch(store('batch'));
   if (state.status?.jobs?.length) watchJob(state.status.jobs[0]);
   const library = loadLibrary();
   if (location.hash) await routeAddress();

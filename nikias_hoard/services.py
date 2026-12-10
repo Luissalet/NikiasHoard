@@ -73,6 +73,7 @@ class Services:
         self.started = time.time()
         self.jobs: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
         self._queue: deque[str] = deque()
+        self._batches: dict[str, dict[str, Any]] = {}
         self._worker: Optional[threading.Thread] = None
         self._worker_enabled = False
         self._lock = threading.RLock()
@@ -558,6 +559,52 @@ class Services:
                 raise NikiasError("unavailable", "No hay modelo de visión disponible para colorear con IA.", st.get("reason", ""))
         return self._enqueue("color", pid, {"mode": mode, "colors": int(colors or 0), "wish": wish.strip(), "source_id": source_id,
                                              "rounds": int(rounds)})
+
+    def start_batch(self, figure_ids: list[str], colors: int = 0) -> dict[str, Any]:
+        batch_id = self.store.new_id()
+        batch = {"id": batch_id, "colors": colors, "items": {}}
+        with self._lock:
+            self._batches[batch_id] = batch
+        for figure_id in dict.fromkeys(figure_ids):
+            item = {"figure_id": figure_id, "name": "", "project_id": None, "job": None, "error": ""}
+            self._queue_batch_item(item, colors)
+            with self._lock:
+                batch["items"][figure_id] = item
+        return self.batch(batch_id)
+
+    def _queue_batch_item(self, item: dict[str, Any], colors: int) -> None:
+        try:
+            entry = self.library_figure(item["figure_id"])
+            item["name"] = entry["name"]
+            project = self.create_project(entry["path"])
+            item["project_id"] = project["id"]
+            with self._lock:
+                job = self.start_color(project["id"], colors=colors)
+                item["job"] = self.jobs[job["id"]]
+        except NikiasError as exc:
+            item["error"] = exc.message
+
+    def batch(self, batch_id: str) -> dict[str, Any]:
+        with self._lock:
+            batch = self._batches.get(batch_id)
+            if batch is None:
+                raise NikiasError("not_found", "El lote ya no est? disponible.")
+            return {"id": batch_id, "colors": batch["colors"], "items": [
+                {**item, "job": self._job_public(item["job"]) if item["job"] else None}
+                for item in batch["items"].values()
+            ]}
+
+    def retry_batch_item(self, batch_id: str, figure_id: str) -> dict[str, Any]:
+        with self._lock:
+            batch = self._batches.get(batch_id)
+            item = batch["items"].get(figure_id) if batch else None
+            if item is None:
+                raise NikiasError("not_found", "La figura ya no est? en el lote.")
+            if item["job"] and item["job"]["state"] not in ("error", "cancelled"):
+                return self.batch(batch_id)
+            item.update(job=None, error="")
+            self._queue_batch_item(item, batch["colors"])
+            return self.batch(batch_id)
 
     def model_samples(self, pid: str, sid: str) -> tuple[np.ndarray, np.ndarray]:
         f = self.store.dir(pid) / f"src_{sid}.npz"
