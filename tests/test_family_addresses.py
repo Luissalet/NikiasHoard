@@ -211,3 +211,15 @@ def test_send_export_streams_file_and_records_returned_family_address(client, mo
     assert call(client, "family_send_export", **args) == result
     assert parts[-1]["upload_id"] == first_id
     assert call(client, "project_get", project_id=pid)["exports"][0]["deliveries"] == [result]
+
+def test_download_saved_export_without_rewriting_it(client):
+    from pathlib import Path
+
+    pid = call(client, "project_create", source=str(client.lib / "Big.stl"))["id"]
+    call(client, "palette_set", project_id=pid, colors=[{"hex": "#123456"}])
+    export = call(client, "result_export", project_id=pid, formats=["color"], variants=False)
+    export_id = export["uri"].rsplit("/", 1)[-1]
+    file = Path(export["files"][0])
+    response = client.get(f"/api/projects/{pid}/exports/{export_id}/{file.name}")
+    assert response.status_code == 200 and response.content == file.read_bytes()
+    assert len(call(client, "project_get", project_id=pid)["exports"]) == 1

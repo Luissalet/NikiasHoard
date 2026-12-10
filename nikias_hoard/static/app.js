@@ -696,7 +696,8 @@ function drawExports() {
           onclick: (event) => publishToMemory(event.currentTarget, pid, id) }, tr('Guardar en memoria central', 'Save to central memory')),
         record.files.some((name) => name.toLowerCase().endsWith('.3mf')) ? el('button', { type: 'button', class: 'btn small',
           onclick: (event) => sendExport(pid, record, event.currentTarget) }, tr('Enviar exportación', 'Send export')) : null),
-      el('ul', {}, record.files.map((file) => el('li', { text: file }))),
+      el('ul', {}, record.files.map((file) => el('li', {},
+        el('a', { href: ['/api/projects', pid, 'exports', id, encodeURIComponent(file)].join('/') }, file)))),
       (record.deliveries || []).map((delivery) => el('p', {}, delivery.filename, ' · ', el('hoard-links', {}, delivery.uri))));
   }));
 }

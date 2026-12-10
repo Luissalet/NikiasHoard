@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from .. import family_actions
 from ..agent_tools import TOOLS_BY_NAME
 from ..errors import NikiasError
 from .deps import services, tool
@@ -85,6 +86,13 @@ async def source_upload(request: Request, pid: str, name: str = "referencia"):
     if not data:
         raise NikiasError("invalid", "No ha llegado ninguna imagen.")
     return services(request).add_image(pid, name, data)
+
+
+@router.get("/api/projects/{pid}/exports/{export_id}/{filename}")
+def download_saved(request: Request, pid: str, export_id: str, filename: str):
+    project = services(request).store.get(pid)
+    path = family_actions.export_file(project, export_id, filename)
+    return FileResponse(path, filename=filename, headers=NO_CACHE)
 
 
 @router.get("/api/projects/{pid}/download/{fmt}")

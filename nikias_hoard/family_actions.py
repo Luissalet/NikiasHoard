@@ -83,11 +83,10 @@ def publish(services: Services, project_id: str, export_id: str | None = None) -
         return {"uri": uri, "state": "queued"}
     raise NikiasError("unavailable", "La memoria central no ha podido guardar el elemento.")
 
-def send_export(services: Services, project_id: str, export_id: str, filename: str, destination: str) -> dict[str, Any]:
-    project = services.store.get(project_id)
+def export_file(project: dict[str, Any], export_id: str, filename: str) -> Path:
     record = find_export(project, export_id)
-    if filename not in record["files"] or Path(filename).suffix.lower() != ".3mf":
-        raise NikiasError("not_found", "Elige un archivo 3MF de esta exportación.")
+    if filename not in record["files"]:
+        raise NikiasError("not_found", "El archivo no pertenece a esta exportación.")
     for newer in project["exports"]:
         if newer is record:
             break
@@ -96,6 +95,15 @@ def send_export(services: Services, project_id: str, export_id: str, filename: s
     path = Path(record["folder"]) / filename
     if not path.is_file():
         raise NikiasError("not_found", "El archivo exportado ya no está disponible.")
+    return path
+
+
+def send_export(services: Services, project_id: str, export_id: str, filename: str, destination: str) -> dict[str, Any]:
+    project = services.store.get(project_id)
+    record = find_export(project, export_id)
+    path = export_file(project, export_id, filename)
+    if path.suffix.lower() != ".3mf":
+        raise NikiasError("invalid", "Elige un archivo 3MF de esta exportación.")
     source_uri = family_related.export_uri(project_id, record)
     if destination == "model-library":
         result = _call("vulcan", "model_import_file", {"path": str(path.resolve()), "source_ref": source_uri})

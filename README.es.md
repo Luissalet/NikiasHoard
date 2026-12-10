@@ -93,6 +93,7 @@ Reutiliza la paleta de otro proyecto y reasigna las caras pintadas por color par
 Abre un archivo compartido como figura o añádelo como referencia. El estudio conserva su dirección de origen.
 Copia la dirección de un proyecto o exportación y guarda su paleta y dimensiones en la memoria central.
 Envía un 3MF pintado a un proyecto compartido o a la biblioteca de modelos y abre la dirección devuelta desde el historial de exportaciones.
+El historial permite abrir y descargar directamente cada archivo guardado.
 
 El relevo de producción parte de una malla cerrada y genera un 3MF coloreado. Para laminar a través del Hub,
 usa `result_export` con `formats=["orca"]` e indica al laminador los perfiles de filamento en el orden de la paleta.
