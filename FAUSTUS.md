@@ -159,4 +159,5 @@ Las direcciones de familia abren una figura, un proyecto, una referencia o una e
 family_import abre un archivo compartido por su dirección estable o lo añade como referencia si se indica un proyecto. Conserva la dirección y revisión de origen.
 publish_to_memory publica metadatos de un proyecto o una exportación con su dirección de familia. Si el servicio está temporalmente indisponible, indica si la escritura sigue pendiente.
 family_send_export envía un 3MF a un proyecto compartido o a la biblioteca de modelos y guarda el destino devuelto en el historial.
+variant_create conserva la geometría y las regiones con una captura de los colores de origen. colour_mesh recibe una revisión de malla y devuelve el proyecto. variant_catalogue registra geometría y vista previa. variant_plan envía piezas, cantidad y fecha. figure_look admite original.
 La ruta de descarga del historial sirve el archivo guardado. result_export devuelve los archivos y la dirección que abre esa exportación.

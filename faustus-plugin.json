@@ -25,7 +25,10 @@
     "coloring-versions",
     "print-height-export",
     "family-file-exchange",
-    "central-memory-publishing"
+    "central-memory-publishing",
+    "colour-variants",
+    "versioned-mesh-handoff",
+    "production-planning"
   ],
   "x-family": {
     "open": [

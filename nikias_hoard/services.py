@@ -398,7 +398,15 @@ class Services:
             self._write_view(d, self._figure(pid).mesh)
         return d / "figure.bin"
 
+    def original_labels(self, pid: str) -> np.ndarray:
+        path = self.store.dir(pid) / "original_labels.npy"
+        if not path.is_file():
+            raise NikiasError("not_found", "El proyecto no tiene una captura de color de origen.")
+        return np.load(path)
+
     def face_data(self, pid: str, which: str) -> bytes:
+        if which == "original":
+            return self.original_labels(pid).tobytes()
         fig = self._figure(pid)
         return fig.labels.tobytes() if which == "labels" else np.minimum(fig.regions, 65535).astype("<u2").tobytes()
 
@@ -925,9 +933,10 @@ class Services:
                 raise NikiasError("invalid", "Todavía no se ha pasado color desde ningún modelo.")
             return fig.rgb
         table = np.full((256, 3), render.UNSET_RGB, np.uint8)
-        for k, c in enumerate(project["palette"]):
+        current = what != "original"
+        for k, c in enumerate(project["palette"] if current else project["original_palette"]):
             table[k] = pal.from_hex(c["hex"])
-        return table[fig.labels]
+        return table[fig.labels if current else self.original_labels(pid)]
 
     def look(self, pid: str, what: str = "color", view: str = "iso", yaw: Optional[float] = None, pitch: Optional[float] = None, size: int = 900,
              region: Optional[list[float]] = None, numbers: Optional[bool] = None, views: Optional[list[str]] = None) -> bytes:
@@ -935,9 +944,16 @@ class Services:
         size = int(np.clip(size, 200, 1600))
         if what == "sources":
             return render.png(self.reference_sheet(pid, size))
-        if what not in ("color", "regions", "clay", "model", "compare"):
-            raise NikiasError("invalid", "what: color, regions, clay, model, compare o sources.")
+        if what not in ("color", "regions", "clay", "model", "compare", "original"):
+            raise NikiasError("invalid", "what: color, regions, clay, model, compare, original o sources.")
         names = views or [view]
+        before = None
+        if what in ("compare", "original"):
+            project = self.store.get(pid)
+            if "original_palette" in project:
+                before = self.face_colors(pid, "original")
+            elif what == "original":
+                raise NikiasError("not_found", "El proyecto no tiene una captura de color de origen.")
         for v in names:
             if v not in render.VIEWS and (yaw is None):
                 raise NikiasError("invalid", f"Vista desconocida: {v}.", "Vistas: " + ", ".join(render.VIEWS))
@@ -948,7 +964,7 @@ class Services:
             y, p = (yaw if yaw is not None else y), (pitch if pitch is not None else p)
             frame = render.rasterize(fig.mesh.P, fig.mesh.F, yaw=y, pitch=p, size=size, region=region, cull=cull)
             if what == "compare":
-                pictures += [render.shade(frame, None), render.shade(frame, self.face_colors(pid, "color"))]
+                pictures += [render.shade(frame, before), render.shade(frame, self.face_colors(pid, "color"))]
                 continue
             img = render.shade(frame, self.face_colors(pid, what), flat=0.35 if what == "regions" else 0.0)
             if what == "regions" and numbers is not False:

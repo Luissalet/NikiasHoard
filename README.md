@@ -68,7 +68,7 @@ untouched. Region and patch thresholds and the browser brush size are measured r
   includes a text palette. Flat and pivot variants that align with the figure can inherit its colours. Files go
   to `Multicolor` next to the figure, or to a collection subfolder under the configured export folder.
   Set a print height in millimetres to scale the output uniformly and preview its dimensions.
-- **Colouring versions.** Save and restore named palettes and face colours, or reuse a palette from another project. Compare the original and painted figure before exporting.
+- **Colouring versions.** Save and restore named palettes and face colours, or reuse a palette from another project. Compare the original and painted figure before exporting. Create an independent variant with the same mesh and regions, switch between the source and current colours, and send the variant to the model library or the print planner.
 - **Separate meshes by colour.** The 3MF export can write a mesh per colour as objects (`parts`), parts of one
   object (`parts-bambu`), or volumes of one object (`parts-prusa`). The colour with the largest surface area
   forms the core. The other colours form skins with an adjustable depth that tapers in thin areas.

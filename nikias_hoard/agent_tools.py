@@ -5,11 +5,10 @@ regions and its colouring before and after each change."""
 from __future__ import annotations
 
 import base64
+from datetime import date
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
-
-from datetime import date
 
 from . import family_actions, mesh_delivery, variant_handoffs
 from .config import DEFAULT_SETTINGS
@@ -190,9 +189,9 @@ class CleanArgs(ProjectId):
 
 
 class LookArgs(ProjectId):
-    what: Literal["color", "regions", "clay", "model", "compare", "sources"] = Field(
+    what: Literal["color", "regions", "clay", "model", "compare", "sources", "original"] = Field(
         "color", description="color: the palette colours. regions: numbered regions. clay: the bare sculpt. "
-        "model: the colours as they came from the textured model, before reducing. compare: clay next to colour. sources: the reference pictures.")
+        "model: the colours as they came from the textured model, before reducing. compare: original next to current colour. original: the saved origin of a variant or received mesh. sources: reference pictures.")
     view: str = Field("iso", description="One of: " + ", ".join(VIEWS))
     views: Optional[list[str]] = Field(None, max_length=6, description="Several views in one picture (e.g. front, left, back, right).")
     yaw: Optional[float] = Field(None, ge=-360, le=360, description="Degrees around the figure instead of a named view (0 = front).")

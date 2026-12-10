@@ -646,4 +646,6 @@ def test_variant_uses_the_same_geometry_and_regions_but_edits_its_own_colours(cl
     assert client.get(f"/api/projects/{vid}/faces/regions.bin").content == client.get(f"/api/projects/{pid}/faces/regions.bin").content
     call(client, "paint", project_id=vid, color=1, regions=[0])
     assert client.get(f"/api/projects/{vid}/faces/labels.bin").content != client.get(f"/api/projects/{pid}/faces/labels.bin").content
+    assert client.get(f"/api/projects/{vid}/faces/original.bin").content == client.get(f"/api/projects/{pid}/faces/labels.bin").content
+    assert client.get(f"/api/projects/{vid}/look.png", params={"what": "original", "size": 200}).content.startswith(bytes([137]) + b"PNG")
     assert call(client, "project_create", source=str(client.lib / "Big.stl"))["id"] == pid

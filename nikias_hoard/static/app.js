@@ -184,12 +184,14 @@ function repaint() {
   const clay = [lin(206), lin(196), lin(184)], unset = [lin(150), lin(146), lin(142)];
   if (state.what === 'clay') { view.paint(null, new Float32Array(0), clay); return; }
   if (state.what === 'regions') { view.paint(state.regions, regionTable(p.regions || 1), clay); return; }
-  const t = new Float32Array(p.palette.length * 3);
-  p.palette.forEach((c, k) => {
+  const original = state.what === 'original';
+  const colors = original ? (p.original_palette || []) : p.palette;
+  const t = new Float32Array(colors.length * 3);
+  colors.forEach((c, k) => {
     const rgb = hexRgb(c.hex);
     t[3 * k] = lin(rgb[0]); t[3 * k + 1] = lin(rgb[1]); t[3 * k + 2] = lin(rgb[2]);
   });
-  view.paint(state.labels, t, unset);
+  view.paint(original ? state.originalLabels : state.labels, t, unset);
 }
 
 async function binary(url) {
@@ -427,6 +429,7 @@ function clearProject() {
   view.clear();
   $('layout').classList.remove('has-project');
   $('right').hidden = true;
+  $('view-original').hidden = true;
   $('browse-jump').hidden = true;
   $('palette-jump').hidden = true;
   $('empty').hidden = false;
@@ -612,10 +615,13 @@ $('related-jump').addEventListener('click', () => scrollToItem(related.shadowRoo
 // ------------------------------------------------------------------ project
 async function setProject(p) {
   if (state.project?.id !== p.id) {
+    state.originalLabels = null;
+    if (state.what === 'original') setWhat('color');
     $('versions').open = false;
     $('print-parts').hidden = true;
   }
   state.project = p;
+  $('view-original').hidden = !Array.isArray(p.original_palette);
   store('last', p.id);
   if (projectRoute.exec(location.hash)?.[1] !== p.id) setRoute(p.id);
   drawRelated(p);
@@ -745,7 +751,7 @@ $('variant-create').addEventListener('click', async (event) => {
   button.disabled = true;
   try {
     const variant = await call('variant_create', { project_id: project.id, name });
-    if (state.project === project) {
+    if (state.project?.id === project.id) {
       selectTab('projects');
       await openProject(variant.id);
     }
@@ -1125,6 +1131,7 @@ async function exportDialog() {
 // ------------------------------------------------------------------ painting in the view
 function setWhat(what) {
   state.what = what;
+  $('view-original').setAttribute('aria-pressed', String(what === 'original'));
   document.querySelectorAll('#view-seg button').forEach((b) => b.classList.toggle('active', b.dataset.what === what));
   repaint();
 }
@@ -1159,7 +1166,7 @@ function pieceFaces(r) {
 async function bucket(h, tool) {
   if (!needColor()) return;
   const pid = state.project.id, color = state.color;
-  if (state.what === 'clay') setWhat('color');
+  if (state.what === 'clay' || state.what === 'original') setWhat('color');
   try {
     if (tool === 'region') {
       const r = state.regions[h.face];
@@ -1182,7 +1189,7 @@ view.canvas.addEventListener('pointerdown', (ev) => {
   if (!h) return;
   if (ev.altKey) { const v = state.labels[h.face]; if (v !== UNSET) { state.color = v; drawPalette(); } return; }
   if (!needColor()) return;
-  if (state.what === 'clay') setWhat('color');
+  if (state.what === 'clay' || state.what === 'original') setWhat('color');
   stroke = { points: [], normals: [], color: state.color, last: null };
   view.canvas.setPointerCapture(ev.pointerId);
   dab(h);
@@ -1362,7 +1369,26 @@ $('figure-file').addEventListener('change', async (event) => {
     button.textContent = tr('Importar figura', 'Import figure');
   }
 });
-document.querySelectorAll('#view-seg button').forEach((b) => b.addEventListener('click', () => setWhat(b.dataset.what)));
+document.querySelectorAll('#view-seg button:not(#view-original)').forEach((b) =>
+  b.addEventListener('click', () => setWhat(b.dataset.what)));
+$('view-original').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  const project = state.project;
+  if (!project) return;
+  if (state.what === 'original') return setWhat('color');
+  if (state.originalLabels) return setWhat('original');
+  button.disabled = true;
+  try {
+    const data = await binary('/api/projects/' + project.id + '/faces/original.bin');
+    if (state.project?.id !== project.id) return;
+    state.originalLabels = new Uint8Array(data);
+    setWhat('original');
+  } catch (err) {
+    fail(err);
+  } finally {
+    button.disabled = false;
+  }
+});
 document.querySelectorAll('#tool-seg button').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
 $('brush-size').addEventListener('input', (ev) => { $('brush-mm').textContent = `${Number(ev.target.value).toFixed(1)} %`; });
 $('btn-undo').addEventListener('click', async () => { try { await call('paint_undo', { project_id: state.project.id }); await refreshProject('labels'); } catch (err) { fail(err); } });

@@ -71,7 +71,7 @@ se miden en proporción a la figura.
   sus colores. Los archivos se guardan en `Multicolor` junto a la figura o en una subcarpeta de su colección
   dentro de la carpeta de exportación configurada.
   Indica la altura en milímetros para escalar la salida de forma uniforme y ver sus dimensiones.
-- **Versiones del coloreado.** Guarda versiones de la paleta y la pintura o usa la paleta de otro proyecto. Compara la figura original y la coloreada antes de exportar.
+- **Versiones del coloreado.** Guarda versiones de la paleta y la pintura o usa la paleta de otro proyecto. Compara la figura original y la coloreada antes de exportar. Crea una variante independiente con la misma malla y regiones, alterna entre los colores de origen y los actuales y envía el resultado al catálogo o al planificador de impresión.
 - **Mallas separadas por color.** La exportación 3MF puede guardar una malla por color como objetos (`parts`),
   piezas de un objeto (`parts-bambu`) o volúmenes de un objeto (`parts-prusa`). El color con más superficie forma
   el núcleo. Los demás colores forman capas exteriores de grosor configurable, que se reducen en zonas finas.

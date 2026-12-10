@@ -69,7 +69,7 @@ def figure(request: Request, pid: str):
 
 @router.get("/api/projects/{pid}/faces/{which}.bin")
 def faces(request: Request, pid: str, which: str):
-    if which not in ("labels", "regions"):
+    if which not in ("labels", "regions", "original"):
         raise NikiasError("not_found", "No existe ese dato.")
     return Response(services(request).face_data(pid, which), media_type="application/octet-stream", headers=NO_CACHE)
 
