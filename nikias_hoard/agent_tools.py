@@ -112,6 +112,14 @@ class ColorArgs(ProjectId):
     rounds: int = Field(-1, ge=-1, le=6, description="With ai: times the model may review and correct its colouring (-1 = the setting director_rounds).")
 
 
+class VersionSaveArgs(ProjectId):
+    name: str = Field("", max_length=120)
+
+
+class VersionArgs(ProjectId):
+    version_id: str
+
+
 class PaletteColor(BaseModel):
     hex: Optional[str] = Field(None, max_length=9, description="#rrggbb")
     name: Optional[str] = Field(None, max_length=40)
@@ -263,6 +271,14 @@ TOOLS = [
                            synonyms="paleta, colores"), PaletteArgs, ann(draft_safe=True),
          lambda s, a: s.set_palette(a.project_id, [c.model_dump(exclude_none=True) if c else None for c in a.colors] if a.colors is not None else None,
                                     a.count, a.merge, a.base)),
+    Tool("version_list", _d("List the saved colouring versions of a project."), ProjectId, ann(read_only=True),
+         lambda s, a: {"versions": s.versions(a.project_id)}),
+    Tool("version_save", _d("Save the current face colours and palette as a named version."), VersionSaveArgs,
+         ann(draft_safe=True), lambda s, a: s.save_version(a.project_id, a.name)),
+    Tool("version_compare", _d("Compare a saved version with the current face colours and palette."), VersionArgs,
+         ann(read_only=True), lambda s, a: s.compare_version(a.project_id, a.version_id)),
+    Tool("version_restore", _d("Restore the face colours and palette from a saved version."), VersionArgs,
+         ann(draft_safe=True), lambda s, a: s.restore_version(a.project_id, a.version_id)),
     Tool("paint", _d("Paint with a palette colour: whole regions, the patch around some faces, brush spots, or everything.", synonyms="pintar, rellenar, pincel"),
          PaintArgs, ann(draft_safe=True), lambda s, a: s.paint(a.project_id, a.color, a.regions, a.faces, a.brush.model_dump() if a.brush else None,
                                                                 a.everything, a.only_unset)),

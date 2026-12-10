@@ -555,6 +555,7 @@ $('related-jump').addEventListener('click', () => scrollToItem(related.shadowRoo
 
 // ------------------------------------------------------------------ project
 async function setProject(p) {
+  if (state.project?.id !== p.id) $('versions').open = false;
   state.project = p;
   store('last', p.id);
   if (projectRoute.exec(location.hash)?.[1] !== p.id) setRoute(p.id);
@@ -624,6 +625,56 @@ function drawResult() {
 }
 
 // ------------------------------------------------------------------ palette
+async function loadVersions() {
+  const pid = state.project?.id;
+  if (!pid) return;
+  const items = $('version-items');
+  const status = $('version-comparison');
+  status.textContent = '';
+  try {
+    const { versions } = await call('version_list', { project_id: pid });
+    if (state.project?.id !== pid) return;
+    if (!versions.length) {
+      items.replaceChildren(el('p', { class: 'hint' }, tr('Todav?a no hay versiones.', 'No versions yet.')));
+      return;
+    }
+    items.replaceChildren(...versions.map((version) => {
+      const args = { project_id: pid, version_id: version.id };
+      const compare = async () => {
+        try {
+          const result = await call('version_compare', args);
+          if (state.project?.id !== pid) return;
+          const changed = nf.format(result.changed_faces);
+          status.textContent = version.name + ' ? ' + tr(changed + ' caras con otra asignaci?n', changed + ' faces assigned differently')
+            + (result.palette_changed ? tr(' ? Paleta distinta', ' ? Different palette') : '');
+        } catch (err) { fail(err); }
+      };
+      const restore = async () => {
+        try {
+          await call('version_restore', args);
+          if (state.project?.id !== pid) return;
+          await refreshProject('labels');
+          status.textContent = tr('Versi?n restaurada.', 'Version restored.');
+        } catch (err) { fail(err); }
+      };
+      return el('div', { class: 'batch-item' }, el('span', {}, version.name), el('small', {}, fmtDate(version.created)),
+        el('button', { type: 'button', class: 'btn small', onclick: compare }, tr('Comparar', 'Compare')),
+        el('button', { type: 'button', class: 'btn small', onclick: restore }, tr('Restaurar', 'Restore')));
+    }));
+  } catch (err) { fail(err); }
+}
+
+$('versions').addEventListener('toggle', () => { if ($('versions').open) loadVersions(); });
+$('version-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const input = $('version-name');
+  try {
+    await call('version_save', { project_id: state.project.id, name: input.value });
+    input.value = '';
+    await loadVersions();
+  } catch (err) { fail(err); }
+});
+
 function drawPalette() {
   const p = state.project, list = $('pal-list');
   $('pal-count').textContent = p.palette.length ? `${p.palette.length} colores · el 1 es el de la pieza` : '';

@@ -4,6 +4,9 @@ export const lang = /^en(?:-|$)/i.test(requested) ? 'en' : 'es';
 export const tr = (es, en) => lang === 'en' ? en : es;
 
 const english = {
+  "Versiones del coloreado": "Colouring versions",
+  "Nombre de la versi?n": "Version name",
+  "Guardar versi?n": "Save version",
   "Seleccionar figuras": "Select figures",
   "Colores por figura": "Colours per figure",
   "Colorear selecci?n": "Colour selection",

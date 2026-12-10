@@ -113,6 +113,15 @@
           <label class="tools"><span class="viewinfo">Colores</span><input type="number" id="pal-n" class="input" min="1" max="16" step="1" title="Deja la paleta en este número de colores"></label>
         </div>
       </section>
+      <details class="card" id="versions">
+        <summary>Versiones del coloreado</summary>
+        <form class="row" id="version-form">
+          <input type="text" class="input" id="version-name" placeholder="Nombre de la versi?n" maxlength="120">
+          <button type="submit" class="btn small">Guardar versi?n</button>
+        </form>
+        <div id="version-items"></div>
+        <p id="version-comparison" role="status"></p>
+      </details>
       <section class="card">
         <h2>Referencias <small id="ref-count"></small></h2>
         <div id="ref-list" class="refs"></div>

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import logging
 import os
 import threading
@@ -738,6 +739,58 @@ class Services:
             self._save_labels(pid, fig)
         return self.project(pid)
 
+    def _version(self, pid: str, version_id: str) -> tuple[dict[str, Any], np.ndarray]:
+        if not version_id.isalnum():
+            raise NikiasError("not_found", "La versi?n ya no est? disponible.")
+        path = self.store.dir(pid) / "versions" / f"{version_id}.npz"
+        try:
+            with np.load(path) as version:
+                return json.loads(version["metadata"].item()), version["labels"]
+        except FileNotFoundError:
+            raise NikiasError("not_found", "La versi?n ya no est? disponible.") from None
+
+    def versions(self, pid: str) -> list[dict[str, Any]]:
+        self.store.get(pid)
+        result = []
+        for path in (self.store.dir(pid) / "versions").glob("*.npz"):
+            with np.load(path) as version:
+                result.append(json.loads(version["metadata"].item()))
+        return sorted(result, key=lambda version: version["created"], reverse=True)
+
+    def save_version(self, pid: str, name: str) -> dict[str, Any]:
+        with self._lock:
+            project = self.store.get(pid)
+            version_id = self.store.new_id()
+            row = {"id": version_id, "name": name.strip() or project["name"], "created": time.time(),
+                   "palette": project["palette"]}
+            folder = self.store.dir(pid) / "versions"
+            folder.mkdir(exist_ok=True)
+            with TemporaryDirectory(dir=folder) as temp:
+                staged = Path(temp) / f"{version_id}.npz"
+                np.savez_compressed(staged, metadata=json.dumps(row), labels=self._figure(pid).labels)
+                staged.replace(folder / staged.name)
+            return row
+
+    def compare_version(self, pid: str, version_id: str) -> dict[str, Any]:
+        row, labels = self._version(pid, version_id)
+        project = self.store.get(pid)
+        current = self._figure(pid).labels
+        palette = project["palette"]
+        return {"version": row, "changed_faces": int((current != labels).sum()),
+                "palette_changed": palette != row["palette"], "current_palette": palette}
+
+    def restore_version(self, pid: str, version_id: str) -> dict[str, Any]:
+        with self._lock:
+            row, labels = self._version(pid, version_id)
+            project = self.store.get(pid)
+            fig = self._figure(pid)
+            fig.undo.append((fig.labels.copy(), project["palette"], project.get("method", "")))
+            fig.labels = labels
+            project.update(palette=row["palette"], method="manual")
+            self._save_labels(pid, fig)
+            self.store.save(project)
+            return self.project(pid)
+
     # ------------------------------------------------------------------ painting
     @staticmethod
     def _push_undo(fig: Figure) -> None:
@@ -782,7 +835,14 @@ class Services:
         fig = self._figure(pid)
         if not fig.undo:
             raise NikiasError("invalid", "No hay nada que deshacer.")
-        fig.labels = fig.undo.pop()
+        previous = fig.undo.pop()
+        if isinstance(previous, tuple):
+            fig.labels, palette, method = previous
+            project = self.store.get(pid)
+            project.update(palette=palette, method=method)
+            self.store.save(project)
+        else:
+            fig.labels = previous
         self._save_labels(pid, fig)
         return {"can_undo": len(fig.undo)}
 

@@ -589,3 +589,20 @@ def test_batch_keeps_failed_figures_independent_and_retries_them(client, monkeyp
     assert [item["job"]["state"] for item in batch["items"]] == ["done", "done"]
     assert attempted == [batch["items"][0]["project_id"], batch["items"][1]["project_id"], batch["items"][0]["project_id"]]
     assert call(client, "batch_status", batch_id=batch["id"]) == batch
+
+def test_saved_colour_version_survives_reload_and_restores_palette(client):
+    from nikias_hoard.services import Services
+
+    p = call(client, "project_create", source=str(client.lib / "Big.stl"))
+    pid = p["id"]
+    call(client, "palette_set", project_id=pid, colors=[{"hex": "#123456"}, {"hex": "#334455"}])
+    call(client, "paint", project_id=pid, color=1, everything=True)
+    version = call(client, "version_save", project_id=pid, name="First coat")
+    call(client, "palette_set", project_id=pid, colors=[{"hex": "#da8833"}])
+    call(client, "paint", project_id=pid, color=0, everything=True)
+    client.app.state.services = Services(client.app.state.services.config)
+    compared = call(client, "version_compare", project_id=pid, version_id=version["id"])
+    assert compared["changed_faces"] == p["mesh"]["faces"] and compared["palette_changed"]
+    restored = call(client, "version_restore", project_id=pid, version_id=version["id"])
+    assert restored["palette"] == version["palette"]
+    assert client.app.state.services.pick(pid, 0)["color"] == 1

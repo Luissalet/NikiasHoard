@@ -191,3 +191,7 @@ img.sheet { width: 100%; border-radius: 8px; border: 1px solid var(--hoard-borde
 #batch-results { margin: 8px; }
 .batch-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 6px; }
 .batch-item .hint { width: 100%; }
+
+#version-form { margin-top: 8px; }
+#version-name { min-width: 0; }
+#version-comparison:empty { display: none; }
