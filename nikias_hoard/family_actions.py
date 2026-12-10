@@ -135,6 +135,10 @@ def _call(app: str, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
 
 
 def _upload_shared_export(path: Path, project_id: str) -> str | None:
+    return _upload_shared_asset(path, project_id).get("uri")
+
+
+def _upload_shared_asset(path: Path, project_id: str) -> dict[str, Any]:
     with path.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
         upload_id = hashlib.sha256(f"{project_id}/{path.name}/{digest}".encode()).hexdigest()
@@ -147,5 +151,5 @@ def _upload_shared_export(path: Path, project_id: str) -> str | None:
                 "offset": offset, "data": base64.b64encode(chunk).decode("ascii"),
             })
             if result.get("file"):
-                return result["file"].get("uri")
-    return None
+                return result["file"]
+    return {}

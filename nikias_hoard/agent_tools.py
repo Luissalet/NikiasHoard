@@ -9,7 +9,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from . import family_actions, mesh_delivery
+from . import family_actions, mesh_delivery, variant_handoffs
 from .config import DEFAULT_SETTINGS
 from .engine.render import VIEWS
 from .hoard_link.agentkit import Empty, Tool, ann
@@ -90,6 +90,10 @@ class FigureId(BaseModel):
 class CreateArgs(BaseModel):
     source: str = Field(..., min_length=1, max_length=1000, description="Path to the figure's STL or painted 3MF.")
     name: str = Field("", max_length=120)
+
+
+class CatalogueArgs(ProjectId):
+    atlas_uri: str = Field("", description="Shared project address. Omit to use the project's linked destination.")
 
 
 class VariantArgs(ProjectId):
@@ -270,6 +274,9 @@ TOOLS = [
          mesh_delivery.MeshDelivery, ann(draft_safe=True, idempotent=True), mesh_delivery.receive, timeout_s=900),
     Tool("family_delivery_get", _d("Read the confirmed result of a family mesh delivery by request ID."),
          mesh_delivery.DeliveryId, ann(read_only=True), lambda s, a: mesh_delivery.delivery_get(s, a.request_id)),
+    Tool("variant_catalogue", _d("Catalogue this colour variant with its geometry, preview and family source."),
+         CatalogueArgs, ann(draft_safe=True, idempotent=True),
+         lambda s, a: variant_handoffs.catalogue(s, a.project_id, a.atlas_uri), timeout_s=900),
     Tool("variant_create", _d("Create an independently editable colour variant with the same geometry, regions and reference files."),
          VariantArgs, ann(draft_safe=True), lambda s, a: s.create_variant(a.project_id, a.name)),
     Tool("project_list", _d("The projects, newest first."), Empty, ann(read_only=True), lambda s, a: {"projects": s.projects()}),

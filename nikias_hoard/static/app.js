@@ -551,6 +551,7 @@ const relatedOpener = enhance(related, { describe: false });
 enhance($('director-log'), { lang });
 enhance($('family-origin'), { lang });
 enhance($('variant-origin'), { lang });
+enhance($('variant-destinations'), { lang });
 
 let relatedTimer;
 related.addEventListener('hoard-related-state', (event) => {
@@ -613,6 +614,11 @@ async function setProject(p) {
   $('project-title').textContent = [p.name, p.source.group].filter(Boolean).join(' · ');
   $('project-actions').hidden = false;
   $('memory-publish').hidden = !!p.private;
+  const destinations = $('variant-destinations');
+  const deliveries = p.deliveries || [];
+  destinations.hidden = !deliveries.length;
+  destinations.replaceChildren(...deliveries.map(({ kind, ref }) =>
+    el('div', {}, kind === 'plan_from_parts' ? tr('Plan · ', 'Plan · ') : tr('Catálogo · ', 'Catalogue · '), ref.uri)));
   const origin = $('family-origin');
   const sourceRef = p.origin || p.source.origin;
   origin.hidden = !sourceRef?.uri;
@@ -657,6 +663,26 @@ async function copyAddress(uri) {
     await modal({ title: tr('Copiar dirección', 'Copy address'), body: input, onOpen: () => input.select() });
   }
 }
+
+$('variant-catalogue').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  const project = state.project;
+  const title = tr('Catalogar modelo', 'Catalogue model');
+  const atlasUri = await askText(title, tr('Dirección del proyecto compartido', 'Shared project address'),
+    project.family_project?.uri || '', tr('Catalogar', 'Catalogue'));
+  if (!atlasUri) return;
+  button.disabled = true;
+  try {
+    const receipt = await call('variant_catalogue', { project_id: project.id, atlas_uri: atlasUri });
+    if (receipt.status === 'pending') toast(tr('Catalogación en curso.', 'Cataloguing in progress.'));
+    else toast(tr('Modelo catalogado.', 'Model catalogued.'), 'ok');
+    if (state.project?.id === project.id) await refreshProject(null);
+  } catch (err) {
+    fail(err);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 $('variant-create').addEventListener('click', async (event) => {
   const button = event.currentTarget;

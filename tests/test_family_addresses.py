@@ -271,3 +271,32 @@ def test_mesh_handoff_persists_three_region_keys_and_reuses_the_receipt(client, 
     assert client.get(f"/api/projects/{pid}/figure.bin").content == before
     rows = call(client, "regions_set", project_id=pid)["regions"]
     assert [(row["key"], row["color"]) for row in rows] == [("base", None), ("body", 1), ("top", None)]
+
+def test_catalogue_variant_uploads_geometry_and_preview_and_keeps_destination(client, monkeypatch):
+    from nikias_hoard import family_actions
+
+    calls = []
+
+    def remote(app, tool, args, **_):
+        if tool == "atlas_project":
+            result = {"project": {"id": "sample", "revision": "space-r1"}}
+        elif tool == "atlas_file_upload":
+            result = {"file": {"uri": "hoard://atlas/file/" + args["name"], "revision": args["upload_id"]}}
+        else:
+            assert (app, tool) == ("vulcan", "catalogue_variant")
+            calls.append(args)
+            assert args["payload"]["geometry"]["mime"] == "model/3mf"
+            assert args["payload"]["preview"]["mime"] == "image/png"
+            assert args["payload"]["unit"] == "mm"
+            result = {"status": "done", "result": {"uri": "hoard://vulcan/model/example", "revision": "asset-r1"}}
+        return {"ok": True, "result": result}
+
+    monkeypatch.setattr(family_actions.family, "call", remote)
+    original = call(client, "project_create", source=str(client.lib / "Big.stl"))
+    copy = call(client, "variant_create", project_id=original["id"], name="Colour trial")
+    args = {"project_id": copy["id"], "atlas_uri": "hoard://atlas/project/sample"}
+    receipt = call(client, "variant_catalogue", **args)
+    assert call(client, "variant_catalogue", **args) == receipt
+    assert calls[0] == calls[1] and calls[0]["payload"]["variant_of"]["uri"] == original["uri"]
+    [destination] = call(client, "project_get", project_id=copy["id"])["deliveries"]
+    assert destination["ref"] == receipt["result"]
