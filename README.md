@@ -79,6 +79,7 @@ Save named colouring versions, compare them with the current face colours and re
   wrong way, shells pointing inwards, repeated and empty faces and dust, and its loose pieces are listed with
   those that would hang in the air. By default, exporting solids repairs the surface (repeated and empty faces and
   dust dropped, inverted outer shells reoriented, recognised open rims closed). The export dialog can preview
+Set a print height in millimetres to scale the output uniformly and preview its dimensions.
   the repair report before writing files. When the main mesh has multiple separate pieces of at least 20
   triangles, **Exportar** can also write each of those pieces as its own STL standing on the plate.
 

@@ -606,3 +606,17 @@ def test_saved_colour_version_survives_reload_and_restores_palette(client):
     restored = call(client, "version_restore", project_id=pid, version_id=version["id"])
     assert restored["palette"] == version["palette"]
     assert client.app.state.services.pick(pid, 0)["color"] == 1
+
+def test_export_scales_to_requested_height_without_changing_project(client):
+    from pathlib import Path
+    from nikias_hoard.engine.threemf_read import read_3mf
+
+    project = call(client, "project_create", source=str(client.lib / "Big.stl"))
+    pid = project["id"]
+    call(client, "palette_set", project_id=pid, colors=[{"hex": "#123456"}])
+    call(client, "paint", project_id=pid, color=0, everything=True)
+    output = call(client, "result_export", project_id=pid, height_mm=90, formats=["color"], variants=False)
+    mesh = read_3mf(Path(output["files"][0]))
+    assert np.isclose(np.ptp(mesh["P"][:, 2]), 90)
+    assert np.all(mesh["labels"] == 0)
+    assert call(client, "project_get", project_id=pid)["mesh"] == project["mesh"]

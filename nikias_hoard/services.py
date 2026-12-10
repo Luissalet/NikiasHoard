@@ -984,11 +984,16 @@ class Services:
         return [(int(k), p, f) for k, (p, f) in sorted(parts.items())], check
 
     def export(self, pid: str, formats: Optional[list[str]] = None, folder: str = "", variants: bool = True, repair: Optional[bool] = None,
-               split: bool = False, skin_depth: Optional[float] = None) -> dict[str, Any]:
+               split: bool = False, skin_depth: Optional[float] = None, height_mm: Optional[float] = None) -> dict[str, Any]:
         project = self.store.get(pid)
         fig = self._figure(pid)
         if not project["palette"]:
             raise NikiasError("invalid", "La figura todavía no tiene colores.", "Colorea con color_start o pinta con paint.")
+        original_height = float(fig.mesh.extents[2])
+        if height_mm is not None and not original_height:
+            raise NikiasError("invalid", "La figura no tiene altura sobre el eje Z.")
+        scale = height_mm / original_height if height_mm is not None else 1.0
+        size_suffix = f" ({height_mm:g} mm)" if height_mm is not None else ""
         formats = [f.lower() for f in (formats or self.settings["export_formats"])]
         bad = [f for f in formats if f not in FORMATS]
         if bad:
@@ -1010,6 +1015,9 @@ class Services:
         wanted_parts = [f for f in formats if f in export_parts.PART_DIALECTS]
 
         def write(stem: str, mesh: meshes.Mesh, labels: np.ndarray, main: bool = False) -> None:
+            stem += size_suffix
+            if height_mm is not None:
+                mesh = meshes.Mesh(mesh.P * scale, mesh.F, mesh.name)
             labels = np.where(labels == UNSET, 0, labels)
             for f in formats:
                 if f in export.DIALECTS:
@@ -1064,17 +1072,19 @@ class Services:
                     vl = self._fill_unset(vl, vm)
                 write(vp.stem, vm, vl)
                 done_variants.append({"name": v["name"], "fit": placed["fit"], "new_faces_share": round(float(far.mean()), 4)})
-        legend = out_dir / f"{src.stem} colores.txt"
+        legend = out_dir / f"{src.stem}{size_suffix} colores.txt"
         lines = [f"{project['name']}", ""]
         for k, c in enumerate(project["palette"]):
             lines.append(f"Color {k + 1}: {_name_of(c)} {c['hex']}")
         legend.write_text("\n".join(lines) + "\n", encoding="utf-8")
         files.append(str(legend))
-        record = {"id": uuid.uuid4().hex, "when": time.time(), "folder": str(out_dir), "files": [Path(f).name for f in files]}
+        record = {"id": uuid.uuid4().hex, "when": time.time(), "folder": str(out_dir), "files": [Path(f).name for f in files],
+                  "height_mm": original_height * scale}
         project["exports"] = [record, *project.get("exports", [])[:4]]
         self.store.save(project)
         return {"uri": family_related.export_uri(pid, record), "folder": str(out_dir), "files": files, "variants": done_variants, "variants_failed": failed, "uncolored_faces": unset,
                 "printability": printability, "pieces": [Path(f).name for f in piece_files],
+                "size_mm": [round(float(value * scale), 3) for value in fig.mesh.extents],
                 "note": "Las caras sin colorear salen con el color 1." if unset else ""}
 
     @staticmethod

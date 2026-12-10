@@ -181,6 +181,8 @@ class ExportArgs(ProjectId):
     skin_depth: Optional[float] = Field(None, ge=0.2, le=20, description="How deep each colour goes in the parts files, in % of the figure's size "
                                         "(default: the setting skin_depth, 2); thinner wherever the figure is thin.")
 
+    height_mm: Optional[float] = Field(None, gt=0, allow_inf_nan=False, description="Optional export height in millimetres. Scales every printed piece proportionally.")
+
 
 class PrintCheckArgs(ProjectId):
     repair: bool = Field(False, description="Also say what the automatic repair would leave (nothing is written).")
@@ -289,7 +291,7 @@ TOOLS = [
                            synonyms="ver figura, render, comparar"), LookArgs, ann(read_only=True), _look, timeout_s=300, capped=False),
     Tool("result_export", _d("Write painted 3MF, standard-colour 3MF, OBJ, solid colour parts and the palette. Use formats=['orca'] for Hub slicing with filament presets in palette order.",
                              synonyms="exportar, 3MF, multicolor, guardar"), ExportArgs, ann(draft_safe=True),
-         lambda s, a: s.export(a.project_id, a.formats, a.folder, a.variants, a.repair, a.split, a.skin_depth), timeout_s=900),
+         lambda s, a: s.export(a.project_id, a.formats, a.folder, a.variants, a.repair, a.split, a.skin_depth, a.height_mm), timeout_s=900),
     Tool("print_check", _d("Is the figure printable as it is: open edges, edges shared by more than two faces, faces turned the wrong way, shells pointing inwards, "
                            "repeated and empty faces, dust, and the loose pieces with which of them would hang in the air. With repair, also what the automatic "
                            "repair leaves.", synonyms="imprimible, estanco, normales, piezas flotantes, reparar malla"), PrintCheckArgs, ann(read_only=True),

@@ -846,6 +846,16 @@ async function exportDialog() {
   const repair = el('input', { type: 'checkbox', checked: s.repair !== false });
   const split = el('input', { type: 'checkbox' });
   const depth = el('input', { type: 'number', class: 'input', min: '0.2', max: '20', step: '0.1', value: String(s.skin_depth || 2) });
+  const dimensions = p.mesh.size_mm;
+  const height = el('input', { type: 'number', class: 'input', step: 'any', placeholder: String(dimensions[2]) });
+  const sizePreview = el('p', { class: 'hint', role: 'status' });
+  const showDimensions = () => {
+    const factor = Number(height.value) > 0 && dimensions[2] ? Number(height.value) / dimensions[2] : 1;
+    sizePreview.textContent = tr('Dimensiones de salida ? ', 'Output size ? ')
+      + dimensions.map((value) => nf.format(Number((value * factor).toFixed(2)))).join(' ? ') + ' mm';
+  };
+  height.addEventListener('input', showDimensions);
+  showDimensions();
   const report = el('div', { class: 'files' });
   const check = el('button', { class: 'btn small', type: 'button', text: 'Comprobar si se puede imprimir', onclick: async () => {
     report.textContent = 'Comprobando…';
@@ -853,19 +863,23 @@ async function exportDialog() {
       `Piezas sueltas: ${c.check.piece_count}`].join('\n'); } catch (err) { report.textContent = ''; fail(err); }
   } });
   const names = p.source.variants.map((v) => v.name).join(', ');
-  const r = await modal({ title: 'Exportar', body: [...boxes,
+  const r = await modal({ title: tr('Exportar', 'Export'), body: [
+    el('label', { class: 'field' }, el('span', { text: tr('Altura de impresi?n (mm)', 'Print height (mm)') }), height), sizePreview, ...boxes,
     el('label', { class: 'check' }, repair, el('span', { text: 'Reparar la superficie antes de escribir los sólidos por color (cerrar agujeros, girar normales, quitar motas)' })),
     el('label', { class: 'check' }, split, el('span', { text: 'Escribir también cada pieza suelta de la figura como STL' })),
     el('label', { class: 'field' }, el('span', { text: 'Profundidad del color en los sólidos (% del tamaño de la figura)' }), depth), check, report,
     p.source.variants.length ? el('label', { class: 'check' }, variants, el('span', { text: `También las variantes con los mismos colores (${names})` })) : null,
     el('p', { text: s.export_dir ? `Se guarda en ${s.export_dir}.` : 'Se guarda en una carpeta «Multicolor» junto a la figura.' })],
   buttons: [{ label: 'Cancelar', value: null }, { label: 'Exportar', value: 'ok', kind: 'primary' }],
-  validate: () => (boxes.some((b) => b.querySelector('input').checked) ? '' : 'Marca al menos un formato.') });
+  validate: () => {
+    if (height.value && !(Number(height.value) > 0)) return tr('Indica una altura mayor que cero.', 'Enter a height above zero.');
+    return boxes.some((b) => b.querySelector('input').checked) ? '' : tr('Marca al menos un formato.', 'Choose at least one format.');
+  } });
   if (!r) return;
   $('loading').hidden = false; $('loading').textContent = 'Escribiendo los archivos…';
   try {
     const out = await call('result_export', { project_id: p.id, formats: boxes.map((b) => b.querySelector('input')).filter((i) => i.checked).map((i) => i.value), variants: variants.checked,
-      repair: repair.checked, split: split.checked, skin_depth: Number(depth.value) || null });
+      repair: repair.checked, split: split.checked, skin_depth: Number(depth.value) || null, height_mm: Number(height.value) || null });
     $('loading').hidden = true;
     await modal({ title: 'Exportado', body: [el('p', { text: out.folder }), el('div', { class: 'files', text: out.files.map((f) => f.split(/[\\/]/).pop()).join('\n') }),
       out.note ? el('p', { text: out.note }) : null, out.pieces.length ? el('p', { text: `Piezas sueltas: ${out.pieces.join(', ')}` }) : null,
