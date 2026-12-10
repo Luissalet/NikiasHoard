@@ -9,6 +9,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from . import family_actions
 from .config import DEFAULT_SETTINGS
 from .engine.render import VIEWS
 from .hoard_link.agentkit import Empty, Tool, ann
@@ -40,6 +41,11 @@ def _img(data: bytes) -> dict[str, str]:
 
 class ProjectId(BaseModel):
     project_id: str = Field(..., min_length=1, max_length=64)
+
+
+class FamilyImportArgs(BaseModel):
+    uri: str
+    project_id: str | None = Field(None, description="Attach as a reference to this project. Omit to open a figure.")
 
 
 class BatchStartArgs(BaseModel):
@@ -238,6 +244,9 @@ TOOLS = [
     Tool("project_create", _d("Open an STL or 3MF as a project and cut it into regions. A painted 3MF keeps its face colours and palette. Opening the same file again returns its project.",
                               synonyms="abrir figura, nuevo proyecto"), CreateArgs, ann(draft_safe=True, idempotent=True),
          lambda s, a: s.create_project(a.source, a.name), timeout_s=600),
+    Tool("family_import", _d("Open a shared family file as a figure, or attach a shared file to an existing project as a reference."),
+         FamilyImportArgs, ann(draft_safe=True, idempotent=True), lambda s, a: family_actions.import_file(s, a.uri, a.project_id),
+         timeout_s=900),
     Tool("project_list", _d("The projects, newest first."), Empty, ann(read_only=True), lambda s, a: {"projects": s.projects()}),
     Tool("project_get", _d("A project: its figure, references, palette (with area, share and patches per colour) and what the vision model decided."),
          ProjectId, ann(read_only=True), lambda s, a: s.project(a.project_id)),

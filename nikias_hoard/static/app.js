@@ -404,6 +404,7 @@ function clearProject() {
   $('related').removeAttribute('uri');
   $('related').removeAttribute('item-title');
   $('export-history').hidden = true;
+  $('family-origin').hidden = true;
   drawResult();
   refreshButtons();
 }
@@ -513,6 +514,7 @@ related.lang = lang;
 related.setAttribute('private-label', tr('Elemento privado: no se consulta la memoria.', 'Private item: the memory is not asked.'));
 const relatedOpener = enhance(related, { describe: false });
 enhance($('director-log'), { lang });
+enhance($('family-origin'), { lang });
 
 let relatedTimer;
 related.addEventListener('hoard-related-state', (event) => {
@@ -535,7 +537,17 @@ related.addEventListener('hoard-related-state', (event) => {
       : tr('La memoria central no ha podido contestar.', 'The central memory could not answer.');
   }
   // Old shared panels supply the app's home URL as an anchor. Resolve through the family opener on activation.
-  for (const anchor of links) anchor.setAttribute('href', '#related-card');
+  for (const anchor of links) {
+    anchor.setAttribute('href', '#related-card');
+    const uri = anchor.dataset.uri;
+    if (uri?.startsWith('hoard://atlas/file/')) {
+      anchor.after(el('button', { type: 'button', class: 'btn small',
+        onclick: (event) => {
+          event.stopPropagation();
+          importSharedFile(state.project?.id, uri);
+        } }, tr('A?adir como referencia', 'Add as reference')));
+    }
+  }
 });
 
 function openRelated(event) {
@@ -562,7 +574,10 @@ async function setProject(p) {
   drawRelated(p);
   if (state.color >= p.palette.length) state.color = 0;
   $('layout').classList.add('has-project');
-  $('project-title').textContent = p.name + ' ? ' + p.source.group;
+  $('project-title').textContent = [p.name, p.source.group].filter(Boolean).join(' ? ');
+  const origin = $('family-origin');
+  origin.hidden = !p.source.origin?.uri;
+  origin.replaceChildren(p.source.origin?.uri ? tr('Archivo de origen ? ', 'Source file ? ') + p.source.origin.uri : '');
   $('empty').hidden = true;
   $('right').hidden = false;
   repaint();
@@ -737,7 +752,7 @@ function showRef(s, arrival = false) {
     ? el('hoard-links', {}, el('p', { text: s.good ? tr('El modelo coincide con la figura: su color se puede pasar directamente.',
       'The model matches the figure, so its colours can be transferred directly.') : s.note })) : null;
   modal({ title: s.name, wide: true, body: [el('img', { class: 'sheet', src: '/api/projects/' + pid + '/sources/' + s.id + '.png', alt: s.name }),
-    note, s.path ? el('small', { text: s.path }) : null],
+    note, s.origin?.uri ? el('hoard-links', {}, s.origin.uri) : (s.path ? el('small', { text: s.path }) : null)],
     onOpen: arrival ? (dialog) => markArrival(dialog, s.name) : null });
 }
 
@@ -1075,6 +1090,31 @@ let searchTimer = null;
 $('lib-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadLibrary(), 250); });
 $('lib-group').addEventListener('change', (ev) => { state.group = ev.target.value; store('group', state.group); loadLibrary(); });
 $('lib-refresh').addEventListener('click', () => loadLibrary(true));
+async function importSharedFile(projectId = null, uri = '') {
+  if (!uri) {
+    const input = el('input', { type: 'text', class: 'input', placeholder: 'hoard://atlas/file/?' });
+    const action = await modal({ title: projectId ? tr('A?adir archivo compartido', 'Add shared file') : tr('Abrir archivo compartido', 'Open shared file'),
+      body: el('label', { class: 'field' }, tr('Direcci?n de familia', 'Family address'), input),
+      buttons: [{ label: tr('Cancelar', 'Cancel'), value: null },
+        { label: projectId ? tr('A?adir', 'Add') : tr('Abrir', 'Open'), value: 'use', kind: 'primary' }],
+      validate: () => input.value.trim() ? '' : tr('Escribe la direcci?n del archivo.', 'Enter the file address.') });
+    if (action !== 'use') return;
+    uri = input.value.trim();
+  }
+  $('loading').textContent = tr('Abriendo archivo compartido?', 'Opening shared file?');
+  $('loading').hidden = false;
+  try {
+    const result = await call('family_import', { uri, project_id: projectId });
+    if (!projectId) await openProject(result.project_id);
+    else if (state.project?.id === projectId) await refreshProject(null);
+  } catch (err) {
+    fail(err);
+  } finally {
+    $('loading').hidden = true;
+  }
+}
+$('family-import').addEventListener('click', () => importSharedFile());
+$('ref-family').addEventListener('click', () => importSharedFile(state.project?.id));
 $('figure-import').addEventListener('click', () => $('figure-file').click());
 $('figure-file').addEventListener('change', async (event) => {
   const file = event.target.files[0];

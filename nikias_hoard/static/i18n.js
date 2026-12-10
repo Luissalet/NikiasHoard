@@ -4,6 +4,8 @@ export const lang = /^en(?:-|$)/i.test(requested) ? 'en' : 'es';
 export const tr = (es, en) => lang === 'en' ? en : es;
 
 const english = {
+  "Abrir archivo compartido": "Open shared file",
+  "A?adir archivo compartido": "Add shared file",
   "Usar otra paleta": "Use another palette",
   "Versiones del coloreado": "Colouring versions",
   "Nombre de la versi?n": "Version name",

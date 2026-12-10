@@ -195,3 +195,6 @@ img.sheet { width: 100%; border-radius: 8px; border: 1px solid var(--hoard-borde
 #version-form { margin-top: 8px; }
 #version-name { min-width: 0; }
 #version-comparison:empty { display: none; }
+
+.family-origin { padding: 8px 12px; overflow-wrap: anywhere; }
+#family-import { max-width: 100%; }

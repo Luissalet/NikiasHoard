@@ -139,3 +139,25 @@ def test_an_unknown_project_asks_nothing(client, memory):
         body = client.get("/api/family/related", params={"uri": uri, "title": "A page title", "text": "page text"}).json()
         assert body["reason"] == "no_query" and body["items"] == []
     assert memory == []
+def test_import_shared_file_keeps_source_address_and_avoids_duplicate_references(client, monkeypatch, tmp_path):
+    from PIL import Image
+    from nikias_hoard import family_actions
+
+    image = tmp_path / "Lamp.png"
+    Image.new("RGB", (20, 20), (20, 70, 120)).save(image)
+    files = {"mesh": client.lib / "Big.stl", "image": image}
+
+    def resolve(app, tool, args, **_):
+        ident = args["file_id"]
+        assert (app, tool) == ("atlas", "atlas_file_resolve")
+        return {"ok": True, "result": {"file": {"path": str(files[ident]), "uri": f"hoard://atlas/file/{ident}",
+                                                "exists": True, "revision": "sample"}}}
+
+    monkeypatch.setattr(family_actions.family, "call", resolve)
+    opened = call(client, "family_import", uri="hoard://atlas/file/mesh")
+    pid = opened["project_id"]
+    assert call(client, "project_get", project_id=pid)["source"]["origin"] == opened["origin"]
+    first = call(client, "family_import", uri="hoard://atlas/file/image", project_id=pid)
+    assert call(client, "family_import", uri="hoard://atlas/file/image", project_id=pid) == first
+    [source] = call(client, "project_get", project_id=pid)["sources"]
+    assert source["origin"]["uri"] == "hoard://atlas/file/image"

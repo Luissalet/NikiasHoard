@@ -40,6 +40,7 @@
           <button class="btn small" id="lib-refresh" title="Volver a leer las carpetas">Releer</button>
         </div>
         <div class="row">
+          <button class="btn" type="button" id="family-import">Abrir archivo compartido</button>
           <button class="btn" type="button" id="figure-import">Importar figura</button>
           <input type="file" id="figure-file" accept=".stl,.3mf" hidden>
           <button class="btn" type="button" id="batch-select" aria-pressed="false">Seleccionar figuras</button>
@@ -95,6 +96,7 @@
         <div class="loading" id="loading" role="status" hidden>Cargando la figura…</div>
       </div>
       <div class="resultbar" id="resultbar"></div>
+      <div class="family-origin" id="family-origin" hidden></div>
       <details class="export-history" id="export-history" hidden>
         <summary>Exportaciones</summary>
         <ol id="export-list"></ol>
@@ -131,6 +133,7 @@
           <button class="btn small" id="ref-web" title="Busca en internet una imagen del personaje por el nombre de la figura y su colección">Buscar imagen del personaje</button>
           <button class="btn small" id="ref-find" title="Busca en tus carpetas de referencias modelos e imágenes con el nombre de la figura">Buscar por nombre</button>
           <button class="btn small" id="ref-path" title="Añade un modelo con texturas, una imagen o una carpeta por su ruta">Añadir por ruta</button>
+          <button class="btn small" id="ref-family" type="button">A?adir archivo compartido</button>
           <button class="btn small" id="ref-file">Subir imagen</button>
           <input type="file" id="ref-input" accept="image/*" multiple hidden>
         </div>
