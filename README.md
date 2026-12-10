@@ -19,6 +19,7 @@ Use **Import figure** to open an STL or continue editing the mesh, palette and f
 Select several library figures to colour them as a batch, review each project and retry failures individually.
 Save named colouring versions, compare them with the current face colours and restore a palette and paint together.
 Reuse the colours and names from another project and remap the painted faces by nearest colour or palette slot.
+Compare the original and painted figure side by side before exporting.
 
 - **Library.** Set the folders where you keep your figures. The library groups STL figures by folder and lets you
   search by name or filter by collection. It skips `Multicolor` folders and shows a photo when a photo folder has one of the same name. With the default suffixes, files named

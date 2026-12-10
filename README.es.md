@@ -19,6 +19,7 @@ Usa **Importar figura** para abrir un STL o continuar con la malla, la paleta y 
 Selecciona varias figuras de la biblioteca para colorearlas en lote, revisar cada proyecto y reintentar cada fallo.
 Guarda versiones del coloreado, compáralas con el estado actual y recupera la paleta y la pintura juntas.
 Reutiliza la paleta de otro proyecto y reasigna las caras pintadas por color parecido o por posición. La exportación permite indicar una altura en milímetros y ver sus dimensiones.
+Compara la figura original y la coloreada lado a lado antes de exportar.
 
 - **Biblioteca.** Indica las carpetas con las figuras. La biblioteca agrupa las figuras STL por carpeta y permite
   buscar por nombre o filtrar por colección. Omite las carpetas `Multicolor` y muestra la foto si hay una con el mismo nombre en las carpetas de fotos. Con los sufijos

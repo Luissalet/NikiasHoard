@@ -719,6 +719,7 @@ function refreshButtons() {
   $('btn-color-ai').title = model ? 'El modelo de visión lee las referencias, elige la paleta, reparte los colores por regiones y revisa su resultado'
     : `No hay modelo de visión disponible${state.status && state.status.model ? `: ${state.status.model.reason || ''}` : ''}`;
   $('btn-clean').disabled = !p || busy || !p.palette.length;
+  $('btn-compare').disabled = !p || !p.palette.length;
   $('btn-export').disabled = !p || busy || !p.palette.length;
   $('btn-undo').disabled = !p || busy || !p.can_undo;
 }
@@ -1254,6 +1255,28 @@ $('btn-color').addEventListener('click', () => startColor('auto'));
 $('btn-color-ai').addEventListener('click', () => startColor('ai'));
 $('btn-clean').addEventListener('click', async () => {
   try { const out = await call('clean', { project_id: state.project.id }); toast(out.islands_removed ? `${out.islands_removed} manchas pequeñas absorbidas.` : 'Bordes enderezados; no había manchas pequeñas.', 'ok'); await refreshProject('labels'); } catch (err) { fail(err); }
+});
+$('btn-compare').addEventListener('click', () => {
+  const pid = state.project.id;
+  const title = tr('Comparar antes y después', 'Compare before and after');
+  const angle = el('select', { class: 'input' },
+    el('option', { value: 'iso' }, tr('Isométrica', 'Isometric')),
+    el('option', { value: 'front' }, tr('Frontal', 'Front')),
+    el('option', { value: 'back' }, tr('Trasera', 'Back')));
+  const status = el('p', { class: 'hint', role: 'status' });
+  const image = el('img', { class: 'sheet', alt: tr('Figura original y figura coloreada', 'Original figure and painted figure') });
+  const draw = () => {
+    status.textContent = tr('Cargando comparación…', 'Loading comparison…');
+    image.src = '/api/projects/' + pid + '/look.png?what=compare&size=700&view=' + angle.value + '&stamp=' + Date.now();
+  };
+  angle.addEventListener('change', draw);
+  image.addEventListener('load', () => { status.textContent = ''; });
+  image.addEventListener('error', () => {
+    status.textContent = tr('No se pudo mostrar la comparación.', 'The comparison could not be displayed.');
+  });
+  modal({ title, wide: true, body: [el('label', { class: 'field' }, tr('Vista', 'View'), angle),
+    el('div', { class: 'comparison-labels' }, el('span', {}, tr('Original', 'Original')),
+      el('span', {}, tr('Coloreada', 'Painted'))), image, status], onOpen: draw });
 });
 $('btn-export').addEventListener('click', exportDialog);
 $('btn-settings').addEventListener('click', () => openSettings().catch(fail));

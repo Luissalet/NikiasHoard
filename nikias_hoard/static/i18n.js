@@ -4,6 +4,7 @@ export const lang = /^en(?:-|$)/i.test(requested) ? 'en' : 'es';
 export const tr = (es, en) => lang === 'en' ? en : es;
 
 const english = {
+  "Comparar antes y después": "Compare before and after",
   "Reintentar": "Retry",
   "Guardar en memoria central": "Save to central memory",
   "Copiar dirección": "Copy address",

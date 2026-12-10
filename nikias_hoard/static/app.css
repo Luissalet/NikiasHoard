@@ -212,3 +212,5 @@ img.sheet { width: 100%; border-radius: 8px; border: 1px solid var(--hoard-borde
   .layout.has-project .viewbar .seg button { min-height: 40px; }
   .project-actions { padding-bottom: 12px; }
 }
+
+.comparison-labels { display: grid; grid-template-columns: repeat(2, 1fr); text-align: center; gap: 8px; }
