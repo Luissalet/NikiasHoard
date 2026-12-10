@@ -650,8 +650,27 @@ async function setProject(p) {
   drawPalette(); drawRefs(); drawDirector(); drawResult(); drawExports(); refreshButtons();
   $('reg-detail').value = String(p.detail || 3);
   $('reg-count').textContent = p.regions + tr(' regiones', ' regions');
-  $('received-regions').replaceChildren(...(p.region_keys || []).map((region, index) =>
-    el('li', {}, (index + 1) + ' · ' + (region.label || region.key || tr('Resto de la malla', 'Remaining mesh')))));
+  $('received-regions').replaceChildren(...(p.region_keys || []).map((region, index) => {
+    const name = region.label || region.key || tr('Resto de la malla', 'Remaining mesh');
+    return el('li', {}, el('button', { type: 'button', class: 'btn small',
+      title: tr('Pintar con el color activo', 'Paint with the active colour'),
+      'aria-label': tr('Pintar ', 'Paint ') + name, onclick: async (event) => {
+        if (!needColor()) return;
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          await call('paint', { project_id: p.id, color: state.color, regions: [index] });
+          if (state.project?.id === p.id) {
+            if (state.what === 'original' || state.what === 'clay') setWhat('color');
+            await refreshProject('labels');
+          }
+        } catch (err) {
+          fail(err);
+        } finally {
+          button.disabled = false;
+        }
+      } }, (index + 1) + ' · ' + name));
+  }));
   document.querySelectorAll('#lib-list .item').forEach((n) => n.classList.toggle('active', n.title === p.source.path));
 }
 
