@@ -196,5 +196,7 @@ img.sheet { width: 100%; border-radius: 8px; border: 1px solid var(--hoard-borde
 #version-name { min-width: 0; }
 #version-comparison:empty { display: none; }
 
-.family-origin { padding: 8px 12px; overflow-wrap: anywhere; }
+.family-origin { overflow-wrap: anywhere; }
+.project-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; }
+.export-actions { flex-wrap: wrap; align-items: center; }
 #family-import { max-width: 100%; }

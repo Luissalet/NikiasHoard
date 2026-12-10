@@ -404,7 +404,7 @@ function clearProject() {
   $('related').removeAttribute('uri');
   $('related').removeAttribute('item-title');
   $('export-history').hidden = true;
-  $('family-origin').hidden = true;
+  $('project-actions').hidden = true;
   drawResult();
   refreshButtons();
 }
@@ -575,6 +575,8 @@ async function setProject(p) {
   if (state.color >= p.palette.length) state.color = 0;
   $('layout').classList.add('has-project');
   $('project-title').textContent = [p.name, p.source.group].filter(Boolean).join(' ? ');
+  $('project-actions').hidden = false;
+  $('memory-publish').hidden = !!p.private;
   const origin = $('family-origin');
   origin.hidden = !p.source.origin?.uri;
   origin.replaceChildren(p.source.origin?.uri ? tr('Archivo de origen ? ', 'Source file ? ') + p.source.origin.uri : '');
@@ -587,6 +589,34 @@ async function setProject(p) {
   document.querySelectorAll('#lib-list .item').forEach((n) => n.classList.toggle('active', n.title === p.source.path));
 }
 
+async function publishToMemory(button, pid, exportId) {
+  button.disabled = true;
+  try {
+    const result = await call('publish_to_memory', { project_id: pid, export_id: exportId });
+    if (result.state === 'queued') toast(tr(
+      'Pendiente de guardar en la memoria central. Puedes volver a intentarlo.', 'Waiting to save to central memory. You can try again.'
+    ));
+    else toast(tr('Guardado en la memoria central.', 'Saved to central memory.'), 'ok');
+  } catch (err) {
+    fail(err);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function copyAddress(uri) {
+  try {
+    await navigator.clipboard.writeText(uri);
+    toast(tr('Direcci?n copiada.', 'Address copied.'), 'ok');
+  } catch {
+    const input = el('input', { class: 'input', value: uri, readonly: true });
+    await modal({ title: tr('Copiar direcci?n', 'Copy address'), body: input, onOpen: () => input.select() });
+  }
+}
+
+$('memory-publish').addEventListener('click', (event) => publishToMemory(event.currentTarget, state.project.id));
+$('copy-address').addEventListener('click', () => copyAddress(state.project.uri));
+
 function drawExports() {
   const records = state.project.exports || [];
   const pid = state.project.id;
@@ -594,7 +624,11 @@ function drawExports() {
   $('export-list').replaceChildren(...records.map((record) => {
     const id = record.uri.split('/').pop();
     return el('li', { id: 'export-' + id, tabindex: '-1' },
-      el('a', { href: '#/project/' + pid + '/export/' + id }, fmtDate(record.when)),
+      el('div', { class: 'row export-actions' },
+        el('a', { href: '#/project/' + pid + '/export/' + id }, fmtDate(record.when)),
+        el('button', { class: 'btn small', type: 'button', onclick: () => copyAddress(record.uri) }, tr('Copiar direcci?n', 'Copy address')),
+        state.project.private ? null : el('button', { class: 'btn small', type: 'button',
+          onclick: (event) => publishToMemory(event.currentTarget, pid, id) }, tr('Guardar en memoria central', 'Save to central memory'))),
       el('ul', {}, record.files.map((file) => el('li', { text: file }))));
   }));
 }

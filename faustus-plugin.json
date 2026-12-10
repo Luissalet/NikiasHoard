@@ -118,7 +118,7 @@
     "limit": 6
   },
   "x-knowledge": {
-    "writes": [],
+    "writes": ["project", "export"],
     "events": []
   }
 }

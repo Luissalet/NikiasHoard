@@ -4,6 +4,8 @@ export const lang = /^en(?:-|$)/i.test(requested) ? 'en' : 'es';
 export const tr = (es, en) => lang === 'en' ? en : es;
 
 const english = {
+  "Guardar en memoria central": "Save to central memory",
+  "Copiar direcci?n": "Copy address",
   "Abrir archivo compartido": "Open shared file",
   "A?adir archivo compartido": "Add shared file",
   "Usar otra paleta": "Use another palette",

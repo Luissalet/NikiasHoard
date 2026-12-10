@@ -156,3 +156,4 @@ palette_copy reutiliza colores y nombres. result_export admite height_mm para es
 
 Las direcciones de familia abren una figura, un proyecto, una referencia o una exportaci?n concreta. El panel ?Relacionado? consulta por el nombre y la colecci?n guardados del proyecto. Las direcciones antiguas de exportaci?n siguen resolviendo al proyecto y muestran su ?ltima exportaci?n cuando existe.
 family_import abre un archivo compartido por su direcci?n estable o lo a?ade como referencia si se indica un proyecto. Conserva la direcci?n y revisi?n de origen.
+publish_to_memory publica metadatos de un proyecto o una exportaci?n con su direcci?n de familia. Si el servicio est? temporalmente indisponible, indica si la escritura sigue pendiente.

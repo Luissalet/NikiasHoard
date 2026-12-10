@@ -161,3 +161,25 @@ def test_import_shared_file_keeps_source_address_and_avoids_duplicate_references
     assert call(client, "family_import", uri="hoard://atlas/file/image", project_id=pid) == first
     [source] = call(client, "project_get", project_id=pid)["sources"]
     assert source["origin"]["uri"] == "hoard://atlas/file/image"
+
+def test_publish_project_and_export_to_memory_by_stable_address(client, monkeypatch):
+    from nikias_hoard import family_actions
+
+    published = []
+    def remember(item, idempotency_key, **_):
+        published.append((item, idempotency_key))
+        return {"ok": True}
+
+    monkeypatch.setattr(family_actions.fam_know, "remember", remember)
+    project = call(client, "project_create", source=str(client.lib / "Big.stl"))
+    pid = project["id"]
+    call(client, "palette_set", project_id=pid, colors=[{"hex": "#123456"}])
+    export = call(client, "result_export", project_id=pid, formats=["color"], variants=False)
+    assert call(client, "publish_to_memory", project_id=pid)["uri"] == project["uri"]
+    call(client, "publish_to_memory", project_id=pid)
+    assert published[0] == published[1]
+    result = call(client, "publish_to_memory", project_id=pid, export_id=export["uri"].rsplit("/", 1)[-1])
+    assert result == {"uri": export["uri"], "state": "published"}
+    for item, _ in published:
+        assert str(client.lib) not in json.dumps(item)
+        assert item["meta"]["palette"][0]["hex"] == "#123456"
