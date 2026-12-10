@@ -4,6 +4,7 @@ export const lang = /^en(?:-|$)/i.test(requested) ? 'en' : 'es';
 export const tr = (es, en) => lang === 'en' ? en : es;
 
 const english = {
+  "Usar otra paleta": "Use another palette",
   "Versiones del coloreado": "Colouring versions",
   "Nombre de la versi?n": "Version name",
   "Guardar versi?n": "Save version",

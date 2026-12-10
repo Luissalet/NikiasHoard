@@ -25,6 +25,7 @@ return MCP images). Connector preset: its own `faustus-plugin.json`.
 project_create abre STL o 3MF. El 3MF pintado conserva malla, paleta y etiquetas por cara. La pintura subdividida se aproxima a un color por tri?ngulo.
 batch_start encola figuras de la biblioteca, batch_status devuelve el estado por figura y batch_retry reintenta solo una figura. El lote vive durante la sesi?n del servidor y los proyectos quedan guardados.
 version_save, version_list, version_compare y version_restore conservan la paleta y la pintura por proyecto.
+palette_copy reutiliza colores y nombres. result_export admite height_mm para escalar la figura, las variantes y las piezas.
 
 - Library (`library_scan`): walks `library_dirs` for STL files, grouped by folder (`group` is the path inside the
   library folder). `<name> <suffix>.stl` with a suffix of `variant_suffixes` (flat, pivot) is a variant of `<name>`;

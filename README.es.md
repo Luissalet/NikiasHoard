@@ -18,6 +18,7 @@ se miden en proporción a la figura.
 Usa **Importar figura** para abrir un STL o continuar con la malla, la paleta y los colores por tri?ngulo de un 3MF pintado.
 Selecciona varias figuras de la biblioteca para colorearlas en lote, revisar cada proyecto y reintentar cada fallo.
 Guarda versiones del coloreado, comp?ralas con el estado actual y recupera la paleta y la pintura juntas.
+Reutiliza la paleta de otro proyecto y reasigna las caras pintadas por color parecido o por posici?n. La exportaci?n permite indicar una altura en mil?metros y ver sus dimensiones.
 
 - **Biblioteca.** Indica las carpetas con las figuras. La biblioteca agrupa las figuras STL por carpeta y permite
   buscar por nombre o filtrar por colección. Omite las carpetas `Multicolor` y muestra la foto si hay una con el mismo nombre en las carpetas de fotos. Con los sufijos

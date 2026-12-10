@@ -620,3 +620,16 @@ def test_export_scales_to_requested_height_without_changing_project(client):
     assert np.isclose(np.ptp(mesh["P"][:, 2]), 90)
     assert np.all(mesh["labels"] == 0)
     assert call(client, "project_get", project_id=pid)["mesh"] == project["mesh"]
+
+def test_copy_palette_remaps_the_painted_faces_and_can_be_undone(client):
+    one = call(client, "project_create", source=str(client.lib / "Big.stl"))["id"]
+    two = call(client, "project_create", source=str(client.lib / "Amy.stl"))["id"]
+    call(client, "palette_set", project_id=one, colors=[{"hex": "#ffffff", "name": "White"}, {"hex": "#000000", "name": "Black"}])
+    call(client, "paint", project_id=one, color=1, everything=True)
+    source = call(client, "palette_set", project_id=two, colors=[{"hex": "#222222", "name": "Charcoal"}, {"hex": "#eeeeee", "name": "Chalk"}])
+    result = call(client, "palette_copy", project_id=one, source_project_id=two, match="nearest")
+    assert result["palette"] == source["palette"]
+    assert client.app.state.services.pick(one, 0)["color"] == 0
+    call(client, "paint_undo", project_id=one)
+    assert client.app.state.services.pick(one, 0)["color"] == 1
+    assert call(client, "project_get", project_id=one)["palette"][1]["hex"] == "#000000"

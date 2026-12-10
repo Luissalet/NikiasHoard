@@ -112,6 +112,11 @@ class ColorArgs(ProjectId):
     rounds: int = Field(-1, ge=-1, le=6, description="With ai: times the model may review and correct its colouring (-1 = the setting director_rounds).")
 
 
+class PaletteCopyArgs(ProjectId):
+    source_project_id: str
+    match: Literal["nearest", "position"] = "nearest"
+
+
 class VersionSaveArgs(ProjectId):
     name: str = Field("", max_length=120)
 
@@ -273,6 +278,8 @@ TOOLS = [
                            synonyms="paleta, colores"), PaletteArgs, ann(draft_safe=True),
          lambda s, a: s.set_palette(a.project_id, [c.model_dump(exclude_none=True) if c else None for c in a.colors] if a.colors is not None else None,
                                     a.count, a.merge, a.base)),
+    Tool("palette_copy", _d("Copy a named palette from another project and remap painted faces by nearest colour or matching slot."),
+         PaletteCopyArgs, ann(draft_safe=True), lambda s, a: s.copy_palette(a.project_id, a.source_project_id, a.match)),
     Tool("version_list", _d("List the saved colouring versions of a project."), ProjectId, ann(read_only=True),
          lambda s, a: {"versions": s.versions(a.project_id)}),
     Tool("version_save", _d("Save the current face colours and palette as a named version."), VersionSaveArgs,

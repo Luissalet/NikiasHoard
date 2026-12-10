@@ -1111,6 +1111,26 @@ $('btn-export').addEventListener('click', exportDialog);
 $('btn-settings').addEventListener('click', () => openSettings().catch(fail));
 $('btn-skills').addEventListener('click', () => window.open('/api/agent/skills/page', '_blank', 'noopener'));
 $('job-cancel').addEventListener('click', async () => { if (state.job) { try { await call('job_cancel', { job_id: state.job }); } catch (err) { fail(err); } } });
+$('pal-copy').addEventListener('click', async () => {
+  const pid = state.project.id;
+  try {
+    const { projects } = await call('project_list');
+    const choices = projects.filter((project) => project.id !== pid && project.palette.length);
+    if (!choices.length) return toast(tr('A?n no hay otras paletas.', 'There are no other palettes yet.'));
+    const source = el('select', { class: 'input' }, choices.map((project) => el('option', { value: project.id }, project.name)));
+    const match = el('select', { class: 'input' },
+      el('option', { value: 'nearest' }, tr('Por color m?s parecido', 'By nearest colour')),
+      el('option', { value: 'position' }, tr('Por posici?n en la paleta', 'By palette slot')));
+    const action = await modal({ title: tr('Usar otra paleta', 'Use another palette'),
+      body: [el('label', { class: 'field' }, tr('Proyecto de origen', 'Source project'), source),
+        el('label', { class: 'field' }, tr('Reasignar las caras pintadas', 'Remap painted faces'), match)],
+      buttons: [{ label: tr('Cancelar', 'Cancel'), value: null },
+        { label: tr('Usar paleta', 'Use palette'), value: 'apply', kind: 'primary' }] });
+    if (action !== 'apply' || state.project?.id !== pid) return;
+    await call('palette_copy', { project_id: pid, source_project_id: source.value, match: match.value });
+    if (state.project?.id === pid) await refreshProject('labels');
+  } catch (err) { fail(err); }
+});
 $('pal-add').addEventListener('click', async () => {
   const p = state.project;
   const used = p.palette.map((c) => c.hex);
