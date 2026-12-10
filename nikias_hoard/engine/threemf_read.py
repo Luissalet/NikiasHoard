@@ -231,4 +231,4 @@ def read_3mf(path: Path) -> dict[str, Any]:
         dialect = _dialect(top, kinds, pids)
         palette = _palette(z, names, top, dialect)
     return {"P": P.astype(np.float64), "F": F.astype(np.int32), "labels": labels, "palette": palette,
-            "dialect": dialect, "split_triangles": split}
+            "dialect": dialect, "split_triangles": split, "painted": bool(kinds or any(pid is not None for pid in pids))}

@@ -15,6 +15,8 @@ se miden en proporción a la figura.
 
 ## Qué hace
 
+Usa **Importar figura** para abrir un STL o continuar con la malla, la paleta y los colores por tri?ngulo de un 3MF pintado.
+
 - **Biblioteca.** Indica las carpetas con las figuras. La biblioteca agrupa las figuras STL por carpeta y permite
   buscar por nombre o filtrar por colección. Omite las carpetas `Multicolor` y muestra la foto si hay una con el mismo nombre en las carpetas de fotos. Con los sufijos
   predeterminados, `<figura> flat.stl` y `<figura> pivot.stl` son variantes. `<figura> base.stl` y las demás piezas

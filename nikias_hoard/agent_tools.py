@@ -59,7 +59,7 @@ class FigureId(BaseModel):
 
 
 class CreateArgs(BaseModel):
-    source: str = Field(..., min_length=1, max_length=1000, description="Path on this PC of the figure's STL (as library_scan lists it).")
+    source: str = Field(..., min_length=1, max_length=1000, description="Path to the figure's STL or painted 3MF.")
     name: str = Field("", max_length=120)
 
 
@@ -207,7 +207,7 @@ TOOLS = [
          ScanArgs, ann(read_only=True), _scan),
     Tool("library_get", _d("Find a library figure by the opaque ID in its family address."), FigureId,
          ann(read_only=True), lambda s, a: s.library_figure(a.figure_id)),
-    Tool("project_create", _d("Open a figure: weld it, cut it into regions and start a project. Opening the same STL again returns its project.",
+    Tool("project_create", _d("Open an STL or 3MF as a project and cut it into regions. A painted 3MF keeps its face colours and palette. Opening the same file again returns its project.",
                               synonyms="abrir figura, nuevo proyecto"), CreateArgs, ann(draft_safe=True, idempotent=True),
          lambda s, a: s.create_project(a.source, a.name), timeout_s=600),
     Tool("project_list", _d("The projects, newest first."), Empty, ann(read_only=True), lambda s, a: {"projects": s.projects()}),

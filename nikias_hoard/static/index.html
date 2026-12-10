@@ -39,6 +39,10 @@
           <input type="search" id="lib-search" class="input" placeholder="Buscar una figura" aria-label="Buscar en la biblioteca">
           <button class="btn small" id="lib-refresh" title="Volver a leer las carpetas">Releer</button>
         </div>
+        <div class="row">
+          <button class="btn" type="button" id="figure-import">Importar figura</button>
+          <input type="file" id="figure-file" accept=".stl,.3mf" hidden>
+        </div>
         <select id="lib-group" class="input" aria-label="Colección"></select>
         <div id="lib-list" class="list"></div>
       </div>

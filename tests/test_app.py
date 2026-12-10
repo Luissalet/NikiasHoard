@@ -545,3 +545,24 @@ def test_copilot_info_uses_published_destination_until_explicit_recheck(client, 
     assert client.get("/api/copilot/info").json()["destination"] == "pc"
     assert probes == ["discovery", origin + "/api/hoard-copilot/capabilities"]
     assert "/api/copilot/info?recheck=1" in client.get("/api/copilot/launcher.js").text
+
+def test_import_painted_3mf_keeps_face_colours_and_reuses_uploaded_project(client, tmp_path):
+    from pathlib import Path
+
+    from nikias_hoard.engine import export, threemf_read
+
+    mesh = shapes.figure(28, 20)
+    labels = shapes.ball_of(mesh).astype(np.uint8)
+    palette = [{"hex": "#123456"}, {"hex": "#dd6677"}, {"hex": "#008855"}]
+    path = export.write_3mf(tmp_path / "Beacon.3mf", mesh.P, mesh.F, labels, palette, "Beacon", "color")
+    response = client.post("/api/projects/import", params={"name": "Beacon.3mf"}, content=path.read_bytes())
+    assert response.status_code == 200
+    project = response.json()
+    assert [c["hex"] for c in project["palette"]] == [c["hex"] for c in palette]
+    project_id = project["id"]
+    result = call(client, "project_create", source=project["source"]["path"])
+    assert result["id"] == project_id
+    out = call(client, "result_export", project_id=project_id, formats=["color"], variants=False)
+    exported = threemf_read.read_3mf(Path(out["files"][0]))
+    np.testing.assert_array_equal(exported["labels"], labels)
+    np.testing.assert_array_equal(exported["F"], mesh.F)

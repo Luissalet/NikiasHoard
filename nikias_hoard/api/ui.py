@@ -10,6 +10,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from ..agent_tools import TOOLS_BY_NAME
 from ..errors import NikiasError
@@ -42,6 +43,12 @@ def status(request: Request):
 @router.get("/api/library/photo")
 def photo(request: Request, name: str):
     return Response(services(request).photo(name), media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
+
+@router.post("/api/projects/import")
+async def import_figure(request: Request, name: str):
+    data = await request.body()
+    return await run_in_threadpool(services(request).upload_figure, name, data)
 
 
 @router.get("/api/projects/{pid}/figure.bin")

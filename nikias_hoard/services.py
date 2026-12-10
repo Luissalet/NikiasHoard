@@ -3,6 +3,7 @@ palette and paint edits, pictures and exports. The web UI and the agent tools ca
 
 from __future__ import annotations
 
+import hashlib
 import io
 import logging
 import os
@@ -14,6 +15,8 @@ from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from xml.etree.ElementTree import ParseError
+from zipfile import BadZipFile
 from typing import Any, Optional
 
 import numpy as np
@@ -21,7 +24,7 @@ from scipy.spatial import cKDTree
 
 from . import __version__, director, family_related
 from .config import FORMATS, Config, Settings
-from .engine import blender, export, export_parts, labels as lab, mesh as meshes, modelio, palette as pal, printable, regions as reg, render, solids, source
+from .engine import blender, export, export_parts, labels as lab, mesh as meshes, modelio, palette as pal, printable, regions as reg, render, solids, source, threemf_read
 from .errors import NikiasError
 from .hoard_link.tokens import read_or_create_token
 from .llm import ModelClient
@@ -236,33 +239,75 @@ class Services:
         path = Path(str(source_path).strip().strip('"'))
         if not path.is_file():
             raise NikiasError("not_found", f"No encuentro {path}.", "Usa library_scan para ver las figuras de la biblioteca.")
-        if path.suffix.lower() not in FIGURE_EXTS:
-            raise NikiasError("invalid", "La figura tiene que ser un STL.")
-        for p in self.store.list():
-            if str(p.get("source", {}).get("path", "")).lower() == str(path).lower():
-                return self.project(p["id"])
+        kind = path.suffix.lower()
+        if kind not in (*FIGURE_EXTS, ".3mf"):
+            raise NikiasError("invalid", "La figura tiene que ser un STL o un 3MF.")
+        with self._lock:
+            for project in self.store.list():
+                if os.path.normcase(project.get("source", {}).get("path", "")) == os.path.normcase(str(path)):
+                    return self.project(project["id"])
+            mesh, labels, palette, split_triangles = self._read_figure(path, kind)
+            return self._create_project(path, name, mesh, labels, palette, split_triangles)
+
+    def upload_figure(self, name: str, data: bytes) -> dict[str, Any]:
+        filename = Path(name).name
+        kind = Path(filename).suffix.lower()
+        if kind not in (*FIGURE_EXTS, ".3mf") or not data:
+            raise NikiasError("invalid", "Selecciona un archivo STL o 3MF.")
+        folder = self.config.data_dir / "imports" / hashlib.sha256(data).hexdigest()
+        with self._lock:
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / filename
+            if not path.is_file():
+                with TemporaryDirectory(dir=folder) as temp:
+                    staged = Path(temp) / filename
+                    staged.write_bytes(data)
+                    staged.replace(path)
+            return self.create_project(str(path))
+
+    def _read_figure(self, path: Path, kind: str) -> tuple[meshes.Mesh, np.ndarray, list[dict[str, Any]], int]:
         try:
-            mesh = meshes.load_stl(path)
-        except (ValueError, OSError) as exc:
-            raise NikiasError("invalid", f"No se puede leer el STL: {exc}") from None
+            if kind == ".stl":
+                mesh = meshes.load_stl(path)
+                return mesh, np.full(len(mesh.F), UNSET, np.uint8), [], 0
+            data = threemf_read.read_3mf(path)
+            points, faces = data["P"], data["F"]
+            if not len(faces) or faces.min() < 0 or faces.max() >= len(points) or not np.isfinite(points).all():
+                raise ValueError("the 3MF does not contain a usable triangle mesh")
+            mesh = meshes.Mesh(points, faces, path.stem)
+            labels = data["labels"]
+            hexes = data["palette"]
+            used = int(labels.max()) + 1
+            if not hexes and used == 1 and not data.get("painted"):
+                return mesh, np.full(len(faces), UNSET, np.uint8), [], 0
+            for index in range(len(hexes), used):
+                hexes.append(SPARE_COLORS[index % len(SPARE_COLORS)])
+            palette = [{"hex": h, "name": pal.name_of(pal.from_hex(h))} for h in hexes]
+            return mesh, labels, palette, data["split_triangles"]
+        except (ValueError, KeyError, OSError, ParseError, BadZipFile) as exc:
+            raise NikiasError("invalid", f"No se puede leer el archivo {kind.upper()[1:]}: {exc}") from None
+
+    def _create_project(self, path: Path, name: str, mesh: meshes.Mesh, labels: np.ndarray,
+                        palette: list[dict[str, Any]], split_triangles: int) -> dict[str, Any]:
+        if not len(mesh.F):
+            raise NikiasError("invalid", "La figura no contiene tri?ngulos.")
         if len(mesh.F) > MAX_FACES:
-            raise NikiasError("too_big", f"La figura tiene {len(mesh.F):,} triángulos; el máximo es {MAX_FACES:,}.".replace(",", "."))
+            raise NikiasError("too_big", f"La figura tiene {len(mesh.F):,} tri?ngulos; el m?ximo es {MAX_FACES:,}.".replace(",", "."))
         s = self.settings.get()
         entry = next((e for e in self.library()["entries"] if e["path"].lower() == str(path).lower()), None)
         pid = self.store.new_id()
+        regions = reg.segment(mesh, s["detail"], s["max_regions"])
         d = self.store.dir(pid)
         d.mkdir(parents=True, exist_ok=True)
         meshes.save_npz(mesh, d / "mesh.npz")
-        regions = reg.segment(mesh, s["detail"], s["max_regions"])
         np.save(d / "regions.npy", regions)
-        labels = np.full(len(mesh.F), UNSET, np.uint8)
         np.save(d / "labels.npy", labels)
         self._write_view(d, mesh)
         project = {"id": pid, "name": (name or path.stem).strip()[:120], "created": time.time(),
-                   "source": {"path": str(path), "group": entry["group"] if entry else path.parent.name,
+                   "source": {"path": str(path), "group": entry["group"] if entry else ("" if self.config.data_dir / "imports" in path.parents else path.parent.name),
                               "variants": entry["variants"] if entry else [], "parts": entry["parts"] if entry else []},
-                   "mesh": mesh.stats(), "detail": s["detail"], "regions": int(regions.max()) + 1, "palette": [], "sources": [],
-                   "method": "", "director": {}, "exports": []}
+                   "mesh": mesh.stats(), "detail": s["detail"], "regions": int(regions.max()) + 1, "palette": palette, "sources": [],
+                   "method": "import" if palette else "", "director": {}, "exports": [], "split_triangles": split_triangles}
         self.store.save(project)
         with self._lock:
             self._figures[pid] = Figure(mesh, regions, labels)

@@ -22,6 +22,8 @@ return MCP images). Connector preset: its own `faustus-plugin.json`.
   `NIKIAS_TOKEN` supplies the app token directly and `NIKIAS_TOKEN_FILE` overrides its file path. Set
   `NIKIAS_BRIDGE_AUTOSTART=0` to disable the bridge's own app launch. The app accepts `--host` (loopback by
   default) and `NIKIAS_ALLOWED_HOSTS` for additional allowed host names. For an exact port, use `PORT_STRICT=1`.
+project_create abre STL o 3MF. El 3MF pintado conserva malla, paleta y etiquetas por cara. La pintura subdividida se aproxima a un color por tri?ngulo.
+
 - Library (`library_scan`): walks `library_dirs` for STL files, grouped by folder (`group` is the path inside the
   library folder). `<name> <suffix>.stl` with a suffix of `variant_suffixes` (flat, pivot) is a variant of `<name>`;
   with one of `part_suffixes` (base), or any other `<name> <words>.stl` that has no variants of its own, a loose

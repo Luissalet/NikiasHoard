@@ -933,6 +933,29 @@ let searchTimer = null;
 $('lib-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadLibrary(), 250); });
 $('lib-group').addEventListener('change', (ev) => { state.group = ev.target.value; store('group', state.group); loadLibrary(); });
 $('lib-refresh').addEventListener('click', () => loadLibrary(true));
+$('figure-import').addEventListener('click', () => $('figure-file').click());
+$('figure-file').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const button = $('figure-import');
+  button.disabled = true;
+  button.textContent = tr('Importando?', 'Importing?');
+  try {
+    const project = await api('/api/projects/import?name=' + encodeURIComponent(file.name), { method: 'POST', raw: file });
+    selectTab('projects');
+    await openProject(project.id);
+    if (project.split_triangles) toast(tr(
+      'Se ha aproximado la pintura subdividida a un color por tri?ngulo.',
+      'Subdivided paint was approximated to one colour per triangle.'
+    ));
+  } catch (err) {
+    fail(err);
+  } finally {
+    button.disabled = false;
+    button.textContent = tr('Importar figura', 'Import figure');
+  }
+});
 document.querySelectorAll('#view-seg button').forEach((b) => b.addEventListener('click', () => setWhat(b.dataset.what)));
 document.querySelectorAll('#tool-seg button').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
 $('brush-size').addEventListener('input', (ev) => { $('brush-mm').textContent = `${Number(ev.target.value).toFixed(1)} %`; });
