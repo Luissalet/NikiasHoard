@@ -97,6 +97,8 @@ use `result_export` with `formats=["orca"]` and give the slicer filament presets
 by default and checks `GET /api/health`. The studio and the MCP stdio bridge (`mcp_server.py`) share the tool
 catalogue. `figure_look` and `source_look` return images through MCP.
 
+The manifest's `x-knowledge` block tells the family's central memory what this app knows: the kinds it writes (`project`, `export`); it emits no event. See the Hub's docs/KNOWLEDGE.md.
+
 | Group | Tools |
 | --- | --- |
 | Library and projects | `status`, `library_scan`, `project_create`, `project_list`, `project_get`, `project_rename`, `project_delete` |

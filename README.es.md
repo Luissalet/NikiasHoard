@@ -101,6 +101,8 @@ usa `result_export` con `formats=["orca"]` e indica al laminador los perfiles de
 el puerto 5252 por defecto y comprueba `GET /api/health`. El estudio y el puente MCP por stdio
 (`mcp_server.py`) comparten el catálogo de herramientas. `figure_look` y `source_look` devuelven imágenes por MCP.
 
+El bloque `x-knowledge` del manifiesto dice a la memoria central de la familia qué sabe esta app: los tipos que escribe (`project`, `export`); no emite eventos. Ver docs/KNOWLEDGE.md del Hub.
+
 | Grupo | Herramientas |
 | --- | --- |
 | Biblioteca y proyectos | `status`, `library_scan`, `project_create`, `project_list`, `project_get`, `project_rename`, `project_delete` |
