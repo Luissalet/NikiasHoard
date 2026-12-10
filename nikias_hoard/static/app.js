@@ -668,7 +668,7 @@ async function sendExport(pid, record, button) {
       { label: tr('Enviar', 'Send'), value: 'send', kind: 'primary' }],
     validate: () => target.value === 'shared' && !address.value.trim()
       ? tr('Escribe la dirección del proyecto.', 'Enter the project address.') : '' });
-  if (action !== 'send') return;
+  if (action?.value !== 'send') return;
   button.disabled = true;
   try {
     await call('family_send_export', { project_id: pid, export_id: record.uri.split('/').pop(),
@@ -1207,7 +1207,7 @@ async function importSharedFile(projectId = null, uri = '') {
       buttons: [{ label: tr('Cancelar', 'Cancel'), value: null },
         { label: projectId ? tr('Añadir', 'Add') : tr('Abrir', 'Open'), value: 'use', kind: 'primary' }],
       validate: () => input.value.trim() ? '' : tr('Escribe la dirección del archivo.', 'Enter the file address.') });
-    if (action !== 'use') return;
+    if (action?.value !== 'use') return;
     uri = input.value.trim();
   }
   $('loading').textContent = tr('Abriendo archivo compartido…', 'Opening shared file…');
@@ -1297,7 +1297,7 @@ $('pal-copy').addEventListener('click', async () => {
         el('label', { class: 'field' }, tr('Reasignar las caras pintadas', 'Remap painted faces'), match)],
       buttons: [{ label: tr('Cancelar', 'Cancel'), value: null },
         { label: tr('Usar paleta', 'Use palette'), value: 'apply', kind: 'primary' }] });
-    if (action !== 'apply' || state.project?.id !== pid) return;
+    if (action?.value !== 'apply' || state.project?.id !== pid) return;
     await call('palette_copy', { project_id: pid, source_project_id: source.value, match: match.value });
     if (state.project?.id === pid) await refreshProject('labels');
   } catch (err) { fail(err); }
