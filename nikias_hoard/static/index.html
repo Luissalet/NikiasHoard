@@ -18,6 +18,8 @@
       <span class="brand-name">Nikias's Hoard</span>
     </div>
     <div class="project-title" id="project-title"></div>
+    <button class="btn small mobile-jump" id="browse-jump" type="button" aria-controls="browser" hidden>Figuras y proyectos</button>
+    <button class="btn small mobile-jump" id="palette-jump" type="button" aria-controls="palette-card" hidden>Paleta</button>
     <button class="btn small" id="related-jump" type="button" aria-controls="related-card" hidden>Relacionado</button>
     <div class="job" id="job" hidden>
       <span class="job-stage" id="job-stage"></span>
@@ -50,6 +52,8 @@
           <input type="number" id="batch-colors" class="input" min="2" max="16" aria-label="Colores por figura">
           <button class="btn primary" type="button" id="batch-start" disabled>Colorear selección</button>
         </div>
+        <p id="library-status" class="hint" role="status" hidden></p>
+        <button id="library-retry" class="btn small" type="button" hidden>Reintentar</button>
         <div id="lib-list" class="list"></div>
       </div>
       <section id="batch-results" class="card" hidden>
@@ -58,6 +62,8 @@
         <div id="batch-items"></div>
       </section>
       <div class="pane" id="pane-projects" role="tabpanel" aria-labelledby="tab-projects" hidden>
+        <p id="projects-status" class="hint" role="status" hidden></p>
+        <button id="projects-retry" class="btn small" type="button" hidden>Reintentar</button>
         <div id="project-list" class="list"></div>
       </div>
     </aside>
@@ -111,7 +117,7 @@
     </section>
 
     <aside class="side right" id="right" hidden>
-      <section class="card">
+      <section class="card" id="palette-card" tabindex="-1">
         <h2>Paleta <small id="pal-count"></small></h2>
         <div id="pal-list" class="swatches"></div>
         <div class="palbar">

@@ -292,13 +292,27 @@ $('batch-start').addEventListener('click', async () => {
 
 async function loadLibrary(refresh = false) {
   const request = ++libraryRequest;
+  const status = $('library-status');
+  const list = $('lib-list');
+  status.textContent = tr('Cargando biblioteca…', 'Loading library…');
+  status.hidden = false;
+  list.setAttribute('aria-busy', 'true');
+  $('library-retry').hidden = true;
   try {
     const library = await call('library_scan', { refresh, limit: 500, query: $('lib-search').value.trim(), group: state.group });
     if (request !== libraryRequest) return;
     state.library = library;
     drawLibrary();
-  } catch (err) { if (request === libraryRequest) fail(err); }
+    status.hidden = true;
+  } catch {
+    if (request !== libraryRequest) return;
+    status.textContent = tr('No se pudo cargar la biblioteca.', 'The library could not be loaded.');
+    $('library-retry').hidden = false;
+  } finally {
+    if (request === libraryRequest) list.setAttribute('aria-busy', 'false');
+  }
 }
+$('library-retry').addEventListener('click', () => loadLibrary(true));
 
 function drawLibrary(focusEntry = null) {
   const lib = state.library, list = $('lib-list'), groups = $('lib-group');
@@ -308,7 +322,9 @@ function drawLibrary(focusEntry = null) {
     ...tops.map((g) => el('option', { value: g, selected: g === state.group }, `${'  '.repeat(g.split('/').length - 1)}${g.split('/').pop()}`)));
   list.replaceChildren();
   if (!lib.dirs.length && !focusEntry) {
-    list.append(el('div', { class: 'hint' }, tr('Abre una figura o añade una carpeta de biblioteca.', 'Open a figure or add a library folder.')));
+    list.append(el('p', { class: 'hint' }, tr('Abre una figura o añade una carpeta de biblioteca.', 'Open a figure or add a library folder.')),
+      el('button', { type: 'button', class: 'btn small', onclick: () => openSettings().catch(fail) },
+        tr('Añadir carpeta', 'Add folder')));
     return;
   }
   for (const m of lib.missing) list.append(el('div', { class: 'hint' }, `No encuentro la carpeta ${m}.`));
@@ -341,16 +357,29 @@ async function openEntry(e) {
   loadProjects();
 }
 
+let projectListRequest = 0;
 async function loadProjects() {
+  const request = ++projectListRequest;
+  const status = $('projects-status');
+  status.hidden = false;
+  status.textContent = tr('Cargando proyectos…', 'Loading projects…');
+  $('projects-retry').hidden = true;
   try {
     const { projects } = await call('project_list');
+    if (request !== projectListRequest) return;
+    status.hidden = true;
     $('project-list').replaceChildren(...(projects.length ? projects.map((p) => el('div', { class: `item${state.project && state.project.id === p.id ? ' active' : ''}` },
       el('button', { class: 'item', type: 'button', onclick: () => openProject(p.id) },
         el('span', { class: 'name' }, p.name, el('br'), el('small', { text: `${p.group} · ${p.palette.length ? `${p.palette.length} colores` : 'sin colorear'}` }))),
       el('button', { class: 'btn small danger', type: 'button', title: 'Borrar el proyecto (la figura no se toca)', onclick: () => removeProject(p) }, '×')))
       : [el('div', { class: 'hint' }, tr('Todavía no has abierto ninguna figura.', 'You have not opened a figure yet.'))]));
-  } catch (err) { fail(err); }
+  } catch {
+    if (request !== projectListRequest) return;
+    status.textContent = tr('No se pudieron cargar los proyectos.', 'Projects could not be loaded.');
+    $('projects-retry').hidden = false;
+  }
 }
+$('projects-retry').addEventListener('click', loadProjects);
 
 async function removeProject(p) {
   if (!await confirmBox('Borrar proyecto', `Se borra el coloreado de «${p.name}». El STL y lo exportado no se tocan.`, 'Borrar', true)) return;
@@ -397,6 +426,8 @@ function clearProject() {
   view.clear();
   $('layout').classList.remove('has-project');
   $('right').hidden = true;
+  $('browse-jump').hidden = true;
+  $('palette-jump').hidden = true;
   $('empty').hidden = false;
   $('project-title').textContent = '';
   $('related-card').hidden = true;
@@ -506,7 +537,9 @@ $('address-list').addEventListener('click', () => {
   $('address-message').hidden = true;
   $('empty').hidden = false;
   setRoute(null);
-  selectTab($('address-list').dataset.tab, true);
+  const tab = $('address-list').dataset.tab;
+  selectTab(tab);
+  scrollToItem($('tab-' + tab));
 });
 
 const related = $('related');
@@ -582,6 +615,8 @@ async function setProject(p) {
   origin.replaceChildren(p.source.origin?.uri ? tr('Archivo de origen · ', 'Source file · ') + p.source.origin.uri : '');
   $('empty').hidden = true;
   $('right').hidden = false;
+  $('browse-jump').hidden = false;
+  $('palette-jump').hidden = false;
   repaint();
   drawPalette(); drawRefs(); drawDirector(); drawResult(); drawExports(); refreshButtons();
   $('reg-detail').value = String(p.detail || 3);
@@ -1153,6 +1188,11 @@ for (const tab of tabs) {
     selectTab(target.dataset.tab, true);
   });
 }
+$('browse-jump').addEventListener('click', () => {
+  scrollToItem(tabs.find((tab) => tab.getAttribute('aria-selected') === 'true'));
+});
+$('palette-jump').addEventListener('click', () => scrollToItem($('palette-card')));
+
 let searchTimer = null;
 $('lib-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadLibrary(), 250); });
 $('lib-group').addEventListener('change', (ev) => { state.group = ev.target.value; store('group', state.group); loadLibrary(); });

@@ -200,3 +200,15 @@ img.sheet { width: 100%; border-radius: 8px; border: 1px solid var(--hoard-borde
 .project-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; }
 .export-actions { flex-wrap: wrap; align-items: center; }
 #family-import { max-width: 100%; }
+
+.mobile-jump { display: none; }
+#pane-library > .row { flex-wrap: wrap; }
+#pane-library > .row:first-child .input { flex: 1; }
+@media (max-width: 760px) {
+  .mobile-jump { display: inline-flex; order: 2; }
+  .layout.has-project .viewport { order: -1; flex-basis: clamp(245px, 42dvh, 390px); }
+  .layout.has-project .viewbar { border-top: 1px solid var(--hoard-border); }
+  .layout.has-project .viewbar > .btn, .top .btn { min-height: 44px; }
+  .layout.has-project .viewbar .seg button { min-height: 40px; }
+  .project-actions { padding-bottom: 12px; }
+}
