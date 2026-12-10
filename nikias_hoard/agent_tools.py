@@ -119,6 +119,10 @@ class SourceId(ProjectId):
     source_id: str = Field(..., min_length=1, max_length=32)
 
 
+class ImagePaletteArgs(SourceId):
+    count: int = Field(0, ge=0, le=16, description="Number of colours. Zero uses the project setting.")
+
+
 class FindArgs(ProjectId):
     query: str = Field("", max_length=120, description="Text to look for instead of the figure's name.")
     limit: int = Field(40, ge=1, le=200)
@@ -330,6 +334,8 @@ TOOLS = [
                            synonyms="paleta, colores"), PaletteArgs, ann(draft_safe=True),
          lambda s, a: s.set_palette(a.project_id, [c.model_dump(exclude_none=True) if c else None for c in a.colors] if a.colors is not None else None,
                                     a.count, a.merge, a.base)),
+    Tool("palette_from_image", _d("Extract a palette from a project reference and remap painted faces to the nearest new colour."),
+         ImagePaletteArgs, ann(draft_safe=True), lambda s, a: s.palette_from_image(a.project_id, a.source_id, a.count)),
     Tool("palette_copy", _d("Copy a named palette from another project and remap painted faces by nearest colour or matching slot."),
          PaletteCopyArgs, ann(draft_safe=True), lambda s, a: s.copy_palette(a.project_id, a.source_project_id, a.match)),
     Tool("version_list", _d("List the saved colouring versions of a project."), ProjectId, ann(read_only=True),

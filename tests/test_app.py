@@ -649,3 +649,24 @@ def test_variant_uses_the_same_geometry_and_regions_but_edits_its_own_colours(cl
     assert client.get(f"/api/projects/{vid}/faces/original.bin").content == client.get(f"/api/projects/{pid}/faces/labels.bin").content
     assert client.get(f"/api/projects/{vid}/look.png", params={"what": "original", "size": 200}).content.startswith(bytes([137]) + b"PNG")
     assert call(client, "project_create", source=str(client.lib / "Big.stl"))["id"] == pid
+
+def test_image_palette_remaps_only_painted_faces_and_preserves_undo(client, tmp_path):
+    from PIL import Image
+    from nikias_hoard.engine.palette import from_hex
+
+    image = Image.new("RGB", (40, 20), (220, 30, 30))
+    image.paste((20, 50, 210), (20, 0, 40, 20))
+    path = tmp_path / "Palette.png"
+    image.save(path)
+    pid = call(client, "project_create", source=str(client.lib / "Big.stl"))["id"]
+    source = call(client, "source_add", project_id=pid, path=str(path))
+    call(client, "palette_set", project_id=pid, colors=[{"hex": "#fd1111"}])
+    call(client, "paint", project_id=pid, color=0, regions=[0])
+    before = call(client, "project_get", project_id=pid)
+    after = call(client, "palette_from_image", project_id=pid, source_id=source["id"], count=2)
+    assert len(after["palette"]) == 2 and after["colored_share"] == before["colored_share"]
+    colors = [from_hex(color["hex"]) for color in after["palette"]]
+    assert any(r > 180 and b < 60 for r, _, b in colors)
+    assert any(b > 170 and r < 60 for r, _, b in colors)
+    call(client, "paint_undo", project_id=pid)
+    assert call(client, "project_get", project_id=pid)["palette"] == before["palette"]

@@ -784,27 +784,42 @@ class Services:
     def copy_palette(self, pid: str, source_id: str, match: str = "nearest") -> dict[str, Any]:
         with self._lock:
             project = self.store.get(pid)
-            old = project["palette"]
             palette = self.store.get(source_id)["palette"]
             if not palette:
                 raise NikiasError("invalid", "El proyecto de origen todavía no tiene una paleta.")
             if pid == source_id:
                 return self.project(pid)
-            fig = self._figure(pid)
-            fig.undo.append((fig.labels.copy(), old, project.get("method", "")))
-            if old:
-                rgb = np.asarray([pal.from_hex(color["hex"]) for color in old], np.uint8)
-                target = np.asarray([pal.from_hex(color["hex"]) for color in palette], np.uint8)
-                mapping = pal.assign(rgb, target)
-                if match == "position":
-                    count = min(len(old), len(palette))
-                    mapping[:count] = np.arange(count, dtype=np.uint8)
-                painted = fig.labels != UNSET
-                fig.labels[painted] = mapping[fig.labels[painted]]
-            project.update(palette=palette, method="manual")
-            self._save_labels(pid, fig)
-            self.store.save(project)
-            return self.project(pid)
+            return self._apply_palette(project, palette, match)
+
+    def palette_from_image(self, pid: str, sid: str, count: int = 0) -> dict[str, Any]:
+        with self._lock:
+            project = self.store.get(pid)
+            source = next((item for item in project["sources"] if item["id"] == sid), None)
+            if source is None or source["kind"] != "image":
+                raise NikiasError("not_found", "Elige una imagen de referencia del proyecto.")
+            image = render.fit_image(self.source_picture(pid, sid), 360)
+            rgb = np.asarray(image).reshape(-1, 3)
+            settings = self.settings.get()
+            palette = self._palette_entries(pal.reduce(rgb, k=count or settings["colors"], accent=settings["accent"]))
+            return self._apply_palette(project, palette, "nearest")
+
+    def _apply_palette(self, project: dict[str, Any], palette: list[dict[str, Any]], match: str) -> dict[str, Any]:
+        pid, old = project["id"], project["palette"]
+        fig = self._figure(pid)
+        fig.undo.append((fig.labels.copy(), old, project.get("method", "")))
+        if old:
+            rgb = np.asarray([pal.from_hex(color["hex"]) for color in old], np.uint8)
+            target = np.asarray([pal.from_hex(color["hex"]) for color in palette], np.uint8)
+            mapping = pal.assign(rgb, target)
+            if match == "position":
+                count = min(len(old), len(palette))
+                mapping[:count] = np.arange(count, dtype=np.uint8)
+            painted = fig.labels != UNSET
+            fig.labels[painted] = mapping[fig.labels[painted]]
+        project.update(palette=palette, method="manual")
+        self._save_labels(pid, fig)
+        self.store.save(project)
+        return self.project(pid)
 
     def _version(self, pid: str, version_id: str) -> tuple[dict[str, Any], np.ndarray]:
         if not version_id.isalnum():

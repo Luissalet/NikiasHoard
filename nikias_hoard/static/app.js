@@ -993,9 +993,27 @@ function showRef(s, arrival = false) {
   const note = s.kind === 'model'
     ? el('hoard-links', {}, el('p', { text: s.good ? tr('El modelo coincide con la figura: su color se puede pasar directamente.',
       'The model matches the figure, so its colours can be transferred directly.') : s.note })) : null;
+  const count = el('input', { type: 'number', class: 'input', min: '1', max: '16',
+    value: String(state.settings?.colors || 4) });
+  const imagePalette = s.kind === 'image' ? el('div', { class: 'row image-palette' },
+    el('label', { class: 'field' }, tr('Colores de la paleta', 'Palette colours'), count),
+    el('button', { type: 'button', class: 'btn', onclick: async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        await call('palette_from_image', { project_id: pid, source_id: s.id, count: Number(count.value) || 0 });
+        if (state.project?.id === pid) await refreshProject('labels');
+        current?.close();
+        toast(tr('Paleta creada desde la imagen.', 'Palette created from the image.'), 'ok');
+      } catch (err) {
+        fail(err);
+      } finally {
+        button.disabled = false;
+      }
+    } }, tr('Usar colores de la imagen', 'Use image colours'))) : null;
   let current;
   modal({ title: s.name, wide: true, body: [el('img', { class: 'sheet', src: '/api/projects/' + pid + '/sources/' + s.id + '.png', alt: s.name }),
-    note, s.origin?.uri ? el('hoard-links', {}, s.origin.uri) : (s.path ? el('small', { text: s.path }) : null)],
+    imagePalette, note, s.origin?.uri ? el('hoard-links', {}, s.origin.uri) : (s.path ? el('small', { text: s.path }) : null)],
     onOpen: (dialog) => {
       current = referenceDialog = dialog;
       if (arrival) markArrival(dialog, s.name);
