@@ -92,6 +92,10 @@ class CreateArgs(BaseModel):
     name: str = Field("", max_length=120)
 
 
+class VariantArgs(ProjectId):
+    name: str = Field("", description="Name of the new colouring variant.")
+
+
 class RenameArgs(ProjectId):
     name: str = Field(..., min_length=1, max_length=120)
 
@@ -262,6 +266,8 @@ TOOLS = [
     Tool("family_import", _d("Open a shared family file as a figure, or attach a shared file to an existing project as a reference."),
          FamilyImportArgs, ann(draft_safe=True, idempotent=True), lambda s, a: family_actions.import_file(s, a.uri, a.project_id),
          timeout_s=900),
+    Tool("variant_create", _d("Create an independently editable colour variant with the same geometry, regions and reference files."),
+         VariantArgs, ann(draft_safe=True), lambda s, a: s.create_variant(a.project_id, a.name)),
     Tool("project_list", _d("The projects, newest first."), Empty, ann(read_only=True), lambda s, a: {"projects": s.projects()}),
     Tool("project_get", _d("A project: its figure, references, palette (with area, share and patches per colour) and what the vision model decided."),
          ProjectId, ann(read_only=True), lambda s, a: s.project(a.project_id)),

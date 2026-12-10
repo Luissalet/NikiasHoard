@@ -8,6 +8,7 @@ import io
 import json
 import logging
 import os
+import shutil
 import threading
 import time
 import uuid
@@ -122,7 +123,7 @@ class Services:
         s = self.settings.get()
         variants, parts = tuple(s["variant_suffixes"]), tuple(s["part_suffixes"])
         photos = self._photo_index(s["photo_dirs"])
-        used = {str(p.get("source", {}).get("path", "")).lower(): p["id"] for p in self.store.list()}
+        used = {str(p.get("source", {}).get("path", "")).lower(): p["id"] for p in self.store.list() if not p.get("variant_of") and not p.get("mesh_delivery")}
         entries: list[dict[str, Any]] = []
         missing: list[str] = []
         for root in s["library_dirs"]:
@@ -246,10 +247,33 @@ class Services:
             raise NikiasError("invalid", "La figura tiene que ser un STL o un 3MF.")
         with self._lock:
             for project in self.store.list():
-                if os.path.normcase(project.get("source", {}).get("path", "")) == os.path.normcase(str(path)):
+                if not project.get("variant_of") and not project.get("mesh_delivery") and os.path.normcase(project.get("source", {}).get("path", "")) == os.path.normcase(str(path)):
                     return self.project(project["id"])
             mesh, labels, palette, split_triangles = self._read_figure(path, kind)
             return self._create_project(path, name, mesh, labels, palette, split_triangles)
+
+    def create_variant(self, source_id: str, name: str) -> dict[str, Any]:
+        with self._lock:
+            original = self.store.get(source_id)
+            source = self.store.dir(source_id)
+            pid = self.store.new_id()
+            target = self.store.dir(pid)
+            target.mkdir()
+            for filename in ("mesh.npz", "regions.npy", "labels.npy", "rgb.npy", "figure.bin"):
+                if (source / filename).is_file():
+                    shutil.copyfile(source / filename, target / filename)
+            for reference in original["sources"]:
+                for suffix in (".png", ".npz"):
+                    file = source / f"src_{reference['id']}{suffix}"
+                    if file.is_file():
+                        shutil.copyfile(file, target / file.name)
+            shutil.copyfile(target / "labels.npy", target / "original_labels.npy")
+            variant = {**original, "id": pid, "name": name.strip()[:120] or original["name"], "created": time.time(),
+                       "variant_of": {"uri": family_related.project_uri(source_id), "revision": str(original["updated"])},
+                       "original_palette": original["palette"], "exports": [], "deliveries": []}
+            variant.pop("mesh_delivery", None)
+            self.store.save(variant)
+            return self.project(pid)
 
     def upload_figure(self, name: str, data: bytes) -> dict[str, Any]:
         filename = Path(name).name
@@ -1028,6 +1052,8 @@ class Services:
         src = Path(project["source"]["path"])
         out_dir = Path(folder) if folder else (Path(self.settings["export_dir"]) / project["source"].get("group", "") if self.settings["export_dir"]
                                                else src.parent / "Multicolor")
+        if project.get("variant_of") and not folder:
+            out_dir = out_dir / "Variants" / pid
         try:
             out_dir.mkdir(parents=True, exist_ok=True)
         except OSError as exc:

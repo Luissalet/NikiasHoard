@@ -633,3 +633,17 @@ def test_copy_palette_remaps_the_painted_faces_and_can_be_undone(client):
     call(client, "paint_undo", project_id=one)
     assert client.app.state.services.pick(one, 0)["color"] == 1
     assert call(client, "project_get", project_id=one)["palette"][1]["hex"] == "#000000"
+
+def test_variant_uses_the_same_geometry_and_regions_but_edits_its_own_colours(client):
+    original = call(client, "project_create", source=str(client.lib / "Big.stl"))
+    pid = original["id"]
+    call(client, "palette_set", project_id=pid, colors=[{"hex": "#123456"}, {"hex": "#334455"}])
+    call(client, "paint", project_id=pid, color=0, everything=True)
+    variant = call(client, "variant_create", project_id=pid, name="Second coat")
+    vid = variant["id"]
+    assert variant["variant_of"]["uri"] == original["uri"]
+    assert client.get(f"/api/projects/{vid}/figure.bin").content == client.get(f"/api/projects/{pid}/figure.bin").content
+    assert client.get(f"/api/projects/{vid}/faces/regions.bin").content == client.get(f"/api/projects/{pid}/faces/regions.bin").content
+    call(client, "paint", project_id=vid, color=1, regions=[0])
+    assert client.get(f"/api/projects/{vid}/faces/labels.bin").content != client.get(f"/api/projects/{pid}/faces/labels.bin").content
+    assert call(client, "project_create", source=str(client.lib / "Big.stl"))["id"] == pid

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from '/vendor/three/OrbitControls.js';
 import { enhance } from '/api/family/uri-links.js';
 import { lang, tr, translateStatic } from '/i18n.js';
-import { $, el, api, toast, fail, modal, confirmBox, nf, store, isTyping, fmtDate, ApiError } from '/ui.js';
+import { $, el, api, toast, fail, modal, askText, confirmBox, nf, store, isTyping, fmtDate, ApiError } from '/ui.js';
 
 translateStatic();
 const UNSET = 255;
@@ -550,6 +550,7 @@ related.setAttribute('private-label', tr('Elemento privado: no se consulta la me
 const relatedOpener = enhance(related, { describe: false });
 enhance($('director-log'), { lang });
 enhance($('family-origin'), { lang });
+enhance($('variant-origin'), { lang });
 
 let relatedTimer;
 related.addEventListener('hoard-related-state', (event) => {
@@ -614,6 +615,9 @@ async function setProject(p) {
   $('memory-publish').hidden = !!p.private;
   const origin = $('family-origin');
   origin.hidden = !p.source.origin?.uri;
+  const variant = $('variant-origin');
+  variant.hidden = !p.variant_of;
+  variant.replaceChildren(p.variant_of ? tr('Variante de · ', 'Variant of · ') + p.variant_of.uri : '');
   origin.replaceChildren(p.source.origin?.uri ? tr('Archivo de origen · ', 'Source file · ') + p.source.origin.uri : '');
   $('empty').hidden = true;
   $('right').hidden = false;
@@ -650,6 +654,26 @@ async function copyAddress(uri) {
     await modal({ title: tr('Copiar dirección', 'Copy address'), body: input, onOpen: () => input.select() });
   }
 }
+
+$('variant-create').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  const project = state.project;
+  const name = await askText(tr('Crear variante', 'Create variant'), tr('Nombre de la variante', 'Variant name'),
+    project.name + tr(' · variante', ' · variant'), tr('Crear', 'Create'));
+  if (!name) return;
+  button.disabled = true;
+  try {
+    const variant = await call('variant_create', { project_id: project.id, name });
+    if (state.project === project) {
+      selectTab('projects');
+      await openProject(variant.id);
+    }
+  } catch (err) {
+    fail(err);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 $('memory-publish').addEventListener('click', (event) => publishToMemory(event.currentTarget, state.project.id));
 $('copy-address').addEventListener('click', () => copyAddress(state.project.uri));
