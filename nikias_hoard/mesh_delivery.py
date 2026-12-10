@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Literal
@@ -156,10 +157,13 @@ def download_asset(services: Services, asset: Asset) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=target.parent) as temp:
         staged = Path(temp) / name
-        current = family_actions._call("atlas", "atlas_file_resolve", {"file_id": item["id"]}).get("file") or {}
+        candidate = family_actions.family.call("atlas", "atlas_file_resolve", {"file_id": item["id"]}, timeout=15)
+        current = (candidate.get("result") or {}).get("file") or {}
         local = Path(current.get("path") or "")
-        if local.is_file() and _matches(local, asset):
-            return local
+        if candidate.get("ok") and local.is_file():
+            shutil.copyfile(local, staged)
+            if _matches(staged, asset):
+                return staged.replace(target)
         url = download.get("download_url")
         app = where.app_url("atlas")
         if not app:

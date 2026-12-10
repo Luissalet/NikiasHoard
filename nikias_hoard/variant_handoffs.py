@@ -104,7 +104,8 @@ def catalogue(services: Services, project_id: str, atlas_uri: str = "") -> dict:
     body = envelope(project, target, "catalogue_variant", revision, payload)
     answer = family.call("vulcan", "catalogue_variant", body, timeout=30)
     failure = json.dumps(answer, ensure_ascii=False).lower()
-    if not answer.get("ok") and any(text in failure for text in ("unknown tool", "no such tool", "tool_not_found")):
+    missing_tool = any(text in failure for text in ("unknown tool", "unknown_tool", "no such tool", "tool_not_found"))
+    if missing_tool and not (answer.get("result") or {}).get("status"):
         legacy = family_actions._call("vulcan", "model_import_file", {"path": str(geometry.resolve()),
                                                                       "source_ref": body["origin"]["uri"]})
         uri = legacy.get("ref")

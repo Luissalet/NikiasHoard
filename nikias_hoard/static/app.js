@@ -726,8 +726,8 @@ $('variant-catalogue').addEventListener('click', async (event) => {
   const button = event.currentTarget;
   const project = state.project;
   const title = tr('Catalogar modelo', 'Catalogue model');
-  const atlasUri = await askText(title, tr('Dirección del proyecto compartido', 'Shared project address'),
-    project.family_project?.uri || '', tr('Catalogar', 'Catalogue'));
+  const atlasUri = project.family_project?.uri || await askText(title,
+    tr('Dirección del proyecto compartido', 'Shared project address'), '', tr('Catalogar', 'Catalogue'));
   if (!atlasUri) return;
   button.disabled = true;
   try {
