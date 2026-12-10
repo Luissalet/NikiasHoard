@@ -35,6 +35,9 @@
       {"uri": "hoard://nikias/export/{project}/{id}", "path": "/#/project/{project}/export/{id}"},
       {"uri": "hoard://nikias/export/{id}", "path": "/#/project/{id}/export"}
     ],
+    "handoffs": [
+      {"v": 1, "tool": "colour_mesh", "accepts": ["phidias/project", "phidias/export", "vulcan/model"], "result_kind": "nikias/project"}
+    ],
     "isolated_instance": {
       "data_env": "NIKIAS_DATA_DIR",
       "port_env": "NIKIAS_PORT"

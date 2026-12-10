@@ -614,11 +614,12 @@ async function setProject(p) {
   $('project-actions').hidden = false;
   $('memory-publish').hidden = !!p.private;
   const origin = $('family-origin');
-  origin.hidden = !p.source.origin?.uri;
+  const sourceRef = p.origin || p.source.origin;
+  origin.hidden = !sourceRef?.uri;
   const variant = $('variant-origin');
   variant.hidden = !p.variant_of;
   variant.replaceChildren(p.variant_of ? tr('Variante de · ', 'Variant of · ') + p.variant_of.uri : '');
-  origin.replaceChildren(p.source.origin?.uri ? tr('Archivo de origen · ', 'Source file · ') + p.source.origin.uri : '');
+  origin.replaceChildren(sourceRef?.uri ? tr('Origen · ', 'Source · ') + sourceRef.uri : '');
   $('empty').hidden = true;
   $('right').hidden = false;
   $('browse-jump').hidden = false;
@@ -627,6 +628,8 @@ async function setProject(p) {
   drawPalette(); drawRefs(); drawDirector(); drawResult(); drawExports(); refreshButtons();
   $('reg-detail').value = String(p.detail || 3);
   $('reg-count').textContent = p.regions + tr(' regiones', ' regions');
+  $('received-regions').replaceChildren(...(p.region_keys || []).map((region, index) =>
+    el('li', {}, (index + 1) + ' · ' + (region.label || region.key || tr('Resto de la malla', 'Remaining mesh')))));
   document.querySelectorAll('#lib-list .item').forEach((n) => n.classList.toggle('active', n.title === p.source.path));
 }
 

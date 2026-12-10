@@ -223,3 +223,51 @@ def test_download_saved_export_without_rewriting_it(client):
     response = client.get(f"/api/projects/{pid}/exports/{export_id}/{file.name}")
     assert response.status_code == 200 and response.content == file.read_bytes()
     assert len(call(client, "project_get", project_id=pid)["exports"]) == 1
+
+def test_mesh_handoff_persists_three_region_keys_and_reuses_the_receipt(client, monkeypatch, tmp_path):
+    import hashlib
+    import numpy as np
+    from nikias_hoard import family_actions
+    from nikias_hoard.engine.mesh import write_stl
+    from .shapes import ball_of, figure
+
+    original = figure(24, 16)
+    groups = ball_of(original)
+    path = tmp_path / "Lamp.stl"
+    write_stl(path, original.P, original.F)
+    mesh_data = path.read_bytes()
+    uri = "hoard://atlas/file/lamp"
+    revision = hashlib.sha256(mesh_data).hexdigest()
+
+    def atlas(app, tool, args, **_):
+        assert app == "atlas"
+        if tool == "atlas_file_download":
+            assert args == {"file_id": "lamp", "revision": revision}
+            result = {"filename": path.name, "state": "available"}
+        else:
+            assert tool == "atlas_file_resolve"
+            result = {"file": {"uri": uri, "revision": revision, "path": str(path)}}
+        return {"ok": True, "result": result}
+
+    monkeypatch.setattr(family_actions.family, "call", atlas)
+    envelope = {"v": 1, "request_id": "paint-sample", "flow_id": "sample",
+                "origin": {"uri": "hoard://vulcan/model/lamp", "revision": "sculpt"},
+                "project": {"uri": "hoard://atlas/project/example", "revision": "project"},
+                "scope": {"sphere": "personal"},
+                "payload": {"mesh": {"file": {"uri": uri, "revision": revision}, "mime": "model/stl",
+                                    "sha256": revision, "size_bytes": len(mesh_data)}, "unit": "cm",
+                            "regions": [{"id": name, "label": name.title(), "face_indices": np.flatnonzero(groups == i).tolist()}
+                                        for i, name in enumerate(("base", "body", "top"))],
+                            "palette": ["#112233", "#7799AA"]}}
+    response = client.post("/api/family/colour_mesh", json=envelope).json()
+    assert response["status"] == "done"
+    assert call(client, "colour_mesh", **envelope) == response
+    assert client.get("/api/family/deliveries/paint-sample").json() == response
+    pid = response["result"]["uri"].rsplit("/", 1)[-1]
+    assert response["result"]["locator"] == "studio"
+    assert call(client, "project_get", project_id=pid)["mesh"]["size_mm"][2] == 490.0
+    before = client.get(f"/api/projects/{pid}/figure.bin").content
+    call(client, "paint", project_id=pid, color=1, regions=[1])
+    assert client.get(f"/api/projects/{pid}/figure.bin").content == before
+    rows = call(client, "regions_set", project_id=pid)["regions"]
+    assert [(row["key"], row["color"]) for row in rows] == [("base", None), ("body", 1), ("top", None)]

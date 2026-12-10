@@ -314,15 +314,17 @@ class Services:
             raise NikiasError("invalid", f"No se puede leer el archivo {kind.upper()[1:]}: {exc}") from None
 
     def _create_project(self, path: Path, name: str, mesh: meshes.Mesh, labels: np.ndarray,
-                        palette: list[dict[str, Any]], split_triangles: int) -> dict[str, Any]:
+                        palette: list[dict[str, Any]], split_triangles: int, *, regions: np.ndarray | None = None,
+                        metadata: dict[str, Any] | None = None, project_id: str | None = None) -> dict[str, Any]:
         if not len(mesh.F):
             raise NikiasError("invalid", "La figura no contiene triángulos.")
         if len(mesh.F) > MAX_FACES:
             raise NikiasError("too_big", f"La figura tiene {len(mesh.F):,} triángulos; el máximo es {MAX_FACES:,}.".replace(",", "."))
         s = self.settings.get()
         entry = next((e for e in self.library()["entries"] if e["path"].lower() == str(path).lower()), None)
-        pid = self.store.new_id()
-        regions = reg.segment(mesh, s["detail"], s["max_regions"])
+        pid = project_id or self.store.new_id()
+        if regions is None:
+            regions = reg.segment(mesh, s["detail"], s["max_regions"])
         d = self.store.dir(pid)
         d.mkdir(parents=True, exist_ok=True)
         meshes.save_npz(mesh, d / "mesh.npz")
@@ -334,6 +336,10 @@ class Services:
                               "variants": entry["variants"] if entry else [], "parts": entry["parts"] if entry else []},
                    "mesh": mesh.stats(), "detail": s["detail"], "regions": int(regions.max()) + 1, "palette": palette, "sources": [],
                    "method": "import" if palette else "", "director": {}, "exports": [], "split_triangles": split_triangles}
+        if metadata:
+            project.update(metadata)
+            if "original_palette" in metadata:
+                np.save(d / "original_labels.npy", labels)
         self.store.save(project)
         with self._lock:
             self._figures[pid] = Figure(mesh, regions, labels)
@@ -366,7 +372,8 @@ class Services:
 
     def projects(self) -> list[dict[str, Any]]:
         return [{"id": p["id"], "uri": family_related.project_uri(p["id"]), "name": p["name"], "group": p.get("source", {}).get("group", ""), "updated": p.get("updated"),
-                 "palette": [c["hex"] for c in p.get("palette", [])], "method": p.get("method", ""), "faces": p.get("mesh", {}).get("faces", 0)}
+                 "palette": [c["hex"] for c in p.get("palette", [])], "method": p.get("method", ""), "faces": p.get("mesh", {}).get("faces", 0),
+                 "received": bool(p.get("mesh_delivery"))}
                 for p in self.store.list()]
 
     def rename_project(self, pid: str, name: str) -> dict[str, Any]:
@@ -403,6 +410,7 @@ class Services:
         fig.regions = reg.segment(fig.mesh, detail, int(max_regions or self.settings["max_regions"]))
         np.save(self.store.dir(pid) / "regions.npy", fig.regions)
         project["detail"], project["regions"] = detail, int(fig.regions.max()) + 1
+        project.pop("region_keys", None)
         self.store.save(project)
         return {"detail": detail, "regions": reg.describe(fig.mesh, fig.regions)}
 
@@ -416,6 +424,8 @@ class Services:
             vals = fig.labels[sel]
             vals = vals[vals != UNSET]
             row["color"] = int(np.bincount(vals, minlength=max(k, 1)).argmax()) if len(vals) else None
+            if row["id"] < len(project.get("region_keys", [])):
+                row.update(project["region_keys"][row["id"]])
         return {"detail": project.get("detail"), "regions": rows}
 
     # ------------------------------------------------------------------ colour sources

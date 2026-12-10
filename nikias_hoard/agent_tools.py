@@ -9,7 +9,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from . import family_actions
+from . import family_actions, mesh_delivery
 from .config import DEFAULT_SETTINGS
 from .engine.render import VIEWS
 from .hoard_link.agentkit import Empty, Tool, ann
@@ -266,6 +266,10 @@ TOOLS = [
     Tool("family_import", _d("Open a shared family file as a figure, or attach a shared file to an existing project as a reference."),
          FamilyImportArgs, ann(draft_safe=True, idempotent=True), lambda s, a: family_actions.import_file(s, a.uri, a.project_id),
          timeout_s=900),
+    Tool("colour_mesh", _d("Receive a versioned family mesh with ordered face regions, units and a starting palette."),
+         mesh_delivery.MeshDelivery, ann(draft_safe=True, idempotent=True), mesh_delivery.receive, timeout_s=900),
+    Tool("family_delivery_get", _d("Read the confirmed result of a family mesh delivery by request ID."),
+         mesh_delivery.DeliveryId, ann(read_only=True), lambda s, a: mesh_delivery.delivery_get(s, a.request_id)),
     Tool("variant_create", _d("Create an independently editable colour variant with the same geometry, regions and reference files."),
          VariantArgs, ann(draft_safe=True), lambda s, a: s.create_variant(a.project_id, a.name)),
     Tool("project_list", _d("The projects, newest first."), Empty, ann(read_only=True), lambda s, a: {"projects": s.projects()}),

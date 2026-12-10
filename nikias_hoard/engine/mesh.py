@@ -144,7 +144,7 @@ def _is_binary_stl(path: Path, size: int) -> bool:
     return 84 + 50 * count == size or not head[:5].lower().startswith(b"solid")
 
 
-def load_stl(path: Path, weld_tol: Optional[float] = None) -> Mesh:
+def load_stl(path: Path, weld_tol: Optional[float] = None, *, preserve_faces: bool = False) -> Mesh:
     """Binary or ASCII STL. Corners are welded so faces know their neighbours; needle-thin and repeated faces go."""
     path = Path(path)
     size = path.stat().st_size
@@ -162,6 +162,11 @@ def load_stl(path: Path, weld_tol: Optional[float] = None) -> Mesh:
         tri = np.asarray(pts, np.float64).reshape(-1, 3, 3)
     if len(tri) == 0:
         raise ValueError("the STL has no triangles")
+    if preserve_faces:
+        if not np.isfinite(tri).all():
+            raise ValueError("the STL contains non-finite vertices")
+        points, inverse = np.unique(tri.reshape(-1, 3), axis=0, return_inverse=True)
+        return Mesh(points, inverse.reshape(-1, 3).astype(np.int32), path.stem)
     return from_triangles(tri, path.stem, weld_tol)
 
 

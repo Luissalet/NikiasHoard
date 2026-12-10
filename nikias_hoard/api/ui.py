@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from .. import family_actions
+from .. import family_actions, mesh_delivery
 from ..agent_tools import TOOLS_BY_NAME
 from ..errors import NikiasError
 from .deps import services, tool
@@ -34,6 +34,16 @@ def ui_call(request: Request, body: CallBody):
     if isinstance(result, dict):
         result.pop("_image", None)
     return result
+
+
+@router.post("/api/family/colour_mesh")
+def receive_mesh(request: Request, body: mesh_delivery.MeshDelivery):
+    return mesh_delivery.receive(services(request), body)
+
+
+@router.get("/api/family/deliveries/{request_id}")
+def download_receipt(request: Request, request_id: str):
+    return mesh_delivery.delivery_get(services(request), request_id)
 
 
 @router.get("/api/status")
