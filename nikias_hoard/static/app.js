@@ -617,6 +617,36 @@ async function copyAddress(uri) {
 $('memory-publish').addEventListener('click', (event) => publishToMemory(event.currentTarget, state.project.id));
 $('copy-address').addEventListener('click', () => copyAddress(state.project.uri));
 
+async function sendExport(pid, record, button) {
+  const file = el('select', { class: 'input' }, record.files.filter((name) => name.toLowerCase().endsWith('.3mf'))
+    .map((name) => el('option', { value: name }, name)));
+  const target = el('select', { class: 'input' },
+    el('option', { value: 'shared' }, tr('Proyecto compartido', 'Shared project')),
+    el('option', { value: 'model-library' }, tr('Biblioteca de modelos', 'Model library')));
+  const address = el('input', { class: 'input', placeholder: 'hoard://atlas/project/?' });
+  const project = el('label', { class: 'field' }, tr('Direcci?n del proyecto', 'Project address'), address);
+  target.addEventListener('change', () => { project.hidden = target.value !== 'shared'; });
+  const action = await modal({ title: tr('Enviar exportaci?n', 'Send export'),
+    body: [el('label', { class: 'field' }, tr('Archivo', 'File'), file),
+      el('label', { class: 'field' }, tr('Destino', 'Destination'), target), project],
+    buttons: [{ label: tr('Cancelar', 'Cancel'), value: null },
+      { label: tr('Enviar', 'Send'), value: 'send', kind: 'primary' }],
+    validate: () => target.value === 'shared' && !address.value.trim()
+      ? tr('Escribe la direcci?n del proyecto.', 'Enter the project address.') : '' });
+  if (action !== 'send') return;
+  button.disabled = true;
+  try {
+    await call('family_send_export', { project_id: pid, export_id: record.uri.split('/').pop(),
+      filename: file.value, destination: target.value === 'shared' ? address.value.trim() : target.value });
+    toast(tr('Exportaci?n enviada.', 'Export sent.'), 'ok');
+    if (state.project?.id === pid) await refreshProject(null);
+  } catch (err) {
+    fail(err);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function drawExports() {
   const records = state.project.exports || [];
   const pid = state.project.id;
@@ -628,8 +658,11 @@ function drawExports() {
         el('a', { href: '#/project/' + pid + '/export/' + id }, fmtDate(record.when)),
         el('button', { class: 'btn small', type: 'button', onclick: () => copyAddress(record.uri) }, tr('Copiar direcci?n', 'Copy address')),
         state.project.private ? null : el('button', { class: 'btn small', type: 'button',
-          onclick: (event) => publishToMemory(event.currentTarget, pid, id) }, tr('Guardar en memoria central', 'Save to central memory'))),
-      el('ul', {}, record.files.map((file) => el('li', { text: file }))));
+          onclick: (event) => publishToMemory(event.currentTarget, pid, id) }, tr('Guardar en memoria central', 'Save to central memory')),
+        record.files.some((name) => name.toLowerCase().endsWith('.3mf')) ? el('button', { type: 'button', class: 'btn small',
+          onclick: (event) => sendExport(pid, record, event.currentTarget) }, tr('Enviar exportaci?n', 'Send export')) : null),
+      el('ul', {}, record.files.map((file) => el('li', { text: file }))),
+      (record.deliveries || []).map((delivery) => el('p', {}, delivery.filename, ' ? ', el('hoard-links', {}, delivery.uri))));
   }));
 }
 

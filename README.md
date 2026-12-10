@@ -89,6 +89,7 @@ Set a print height in millimetres to scale the output uniformly and preview its 
 **Family addresses.** The Hub can open an exact library figure, project, reference or export. An old export address opens the latest export when available. Arrival focuses and marks the destination. An opened project shows **Related across the family** using the stored name and collection.
 Open a shared file as a figure or add it as a reference. The studio keeps the original family address.
 Copy a project or export address and save its palette and dimensions to central memory from the studio.
+Send a painted 3MF to a shared project or the model library and open the returned address from export history.
 
 The production handoff takes a closed print mesh and produces a coloured 3MF. For slicing through the Hub,
 use `result_export` with `formats=["orca"]` and give the slicer filament presets in palette order.

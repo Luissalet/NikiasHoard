@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -81,3 +82,62 @@ def publish(services: Services, project_id: str, export_id: str | None = None) -
     if result.get("queued"):
         return {"uri": uri, "state": "queued"}
     raise NikiasError("unavailable", "La memoria central no ha podido guardar el elemento.")
+
+def send_export(services: Services, project_id: str, export_id: str, filename: str, destination: str) -> dict[str, Any]:
+    project = services.store.get(project_id)
+    record = find_export(project, export_id)
+    if filename not in record["files"] or Path(filename).suffix.lower() != ".3mf":
+        raise NikiasError("not_found", "Elige un archivo 3MF de esta exportaci?n.")
+    for newer in project["exports"]:
+        if newer is record:
+            break
+        if newer["folder"] == record["folder"] and filename in newer["files"]:
+            raise NikiasError("not_found", "Ese archivo se regener?. Usa la exportaci?n m?s reciente.")
+    path = Path(record["folder"]) / filename
+    if not path.is_file():
+        raise NikiasError("not_found", "El archivo exportado ya no est? disponible.")
+    source_uri = family_related.export_uri(project_id, record)
+    if destination == "model-library":
+        result = _call("vulcan", "model_import_file", {"path": str(path.resolve()), "source_ref": source_uri})
+        uri = result.get("ref")
+    else:
+        target = fam_open.parse(destination)
+        if not target or (target["app"], target["kind"]) != ("atlas", "project"):
+            raise NikiasError("invalid", "Indica la direcci?n de un proyecto compartido.")
+        uri = _upload_shared_export(path, target["id"])
+    if not uri:
+        raise NikiasError("unavailable", "El destino no devolvi? una direcci?n para el archivo.")
+    delivery = {"filename": filename, "uri": uri, "destination": destination}
+    with services._lock:
+        project = services.store.get(project_id)
+        record = find_export(project, export_id)
+        previous = record.setdefault("deliveries", [])
+        if delivery not in previous:
+            previous.append(delivery)
+            services.store.save(project)
+    return delivery
+
+
+def _call(app: str, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    answer = family.call(app, tool, arguments, timeout=30)
+    result = answer.get("result")
+    if not answer.get("ok") or not isinstance(result, dict) or result.get("ok") is False:
+        raise NikiasError("unavailable", "La aplicaci?n de destino no ha podido recibir el archivo.")
+    return result
+
+
+def _upload_shared_export(path: Path, project_id: str) -> str | None:
+    with path.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        upload_id = hashlib.sha256(f"{project_id}/{path.name}/{digest}".encode()).hexdigest()
+        size = stream.seek(0, 2)
+        stream.seek(0)
+        while chunk := stream.read(512 * 1024):
+            offset = stream.tell() - len(chunk)
+            result = _call("atlas", "atlas_file_upload", {
+                "project_id": project_id, "upload_id": upload_id, "name": path.name, "size": size,
+                "offset": offset, "data": base64.b64encode(chunk).decode("ascii"),
+            })
+            if result.get("file"):
+                return result["file"].get("uri")
+    return None

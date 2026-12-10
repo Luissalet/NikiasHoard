@@ -183,3 +183,31 @@ def test_publish_project_and_export_to_memory_by_stable_address(client, monkeypa
     for item, _ in published:
         assert str(client.lib) not in json.dumps(item)
         assert item["meta"]["palette"][0]["hex"] == "#123456"
+
+def test_send_export_streams_file_and_records_returned_family_address(client, monkeypatch):
+    import base64
+    from pathlib import Path
+    from nikias_hoard import family_actions
+
+    parts = []
+    def receive(app, tool, args, **_):
+        assert (app, tool) == ("atlas", "atlas_file_upload")
+        parts.append(args)
+        length = len(base64.b64decode(args["data"]))
+        if args["offset"] + length == args["size"]:
+            return {"ok": True, "result": {"file": {"uri": "hoard://atlas/file/received"}}}
+        return {"ok": True, "result": {"written": args["offset"] + length}}
+
+    monkeypatch.setattr(family_actions.family, "call", receive)
+    pid = call(client, "project_create", source=str(client.lib / "Big.stl"))["id"]
+    call(client, "palette_set", project_id=pid, colors=[{"hex": "#123456"}])
+    export = call(client, "result_export", project_id=pid, formats=["color"], variants=False)
+    path = Path(export["files"][0])
+    args = {"project_id": pid, "filename": path.name, "export_id": export["uri"].rsplit("/", 1)[-1],
+            "destination": "hoard://atlas/project/shared"}
+    result = call(client, "family_send_export", **args)
+    assert b"".join(base64.b64decode(part["data"]) for part in parts) == path.read_bytes()
+    first_id = parts[0]["upload_id"]
+    assert call(client, "family_send_export", **args) == result
+    assert parts[-1]["upload_id"] == first_id
+    assert call(client, "project_get", project_id=pid)["exports"][0]["deliveries"] == [result]

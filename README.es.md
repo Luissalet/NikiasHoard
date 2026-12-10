@@ -92,6 +92,7 @@ Reutiliza la paleta de otro proyecto y reasigna las caras pintadas por color par
 **Direcciones de familia.** El Hub puede abrir una figura, proyecto, referencia o exportaci?n concretos. Una direcci?n de exportaci?n antigua abre la ?ltima exportaci?n cuando existe. La llegada enfoca y marca el destino. Un proyecto abierto consulta **Relacionado en la familia** a partir de su nombre y colecci?n.
 Abre un archivo compartido como figura o a??delo como referencia. El estudio conserva su direcci?n de origen.
 Copia la direcci?n de un proyecto o exportaci?n y guarda su paleta y dimensiones en la memoria central.
+Env?a un 3MF pintado a un proyecto compartido o a la biblioteca de modelos y abre la direcci?n devuelta desde el historial de exportaciones.
 
 El relevo de producción parte de una malla cerrada y genera un 3MF coloreado. Para laminar a través del Hub,
 usa `result_export` con `formats=["orca"]` e indica al laminador los perfiles de filamento en el orden de la paleta.

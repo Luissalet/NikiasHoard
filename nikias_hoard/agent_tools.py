@@ -43,6 +43,12 @@ class ProjectId(BaseModel):
     project_id: str = Field(..., min_length=1, max_length=64)
 
 
+class FamilySendArgs(ProjectId):
+    export_id: str
+    filename: str
+    destination: str = Field(..., description="A shared project family address, or model-library.")
+
+
 class MemoryPublishArgs(ProjectId):
     export_id: str | None = None
 
@@ -248,6 +254,9 @@ TOOLS = [
     Tool("project_create", _d("Open an STL or 3MF as a project and cut it into regions. A painted 3MF keeps its face colours and palette. Opening the same file again returns its project.",
                               synonyms="abrir figura, nuevo proyecto"), CreateArgs, ann(draft_safe=True, idempotent=True),
          lambda s, a: s.create_project(a.source, a.name), timeout_s=600),
+    Tool("family_send_export", _d("Send a 3MF export to a shared project or catalogue it in the model library."),
+         FamilySendArgs, ann(draft_safe=True, idempotent=True),
+         lambda s, a: family_actions.send_export(s, a.project_id, a.export_id, a.filename, a.destination), timeout_s=900),
     Tool("publish_to_memory", _d("Publish a project or export with its family address, palette and dimensions."),
          MemoryPublishArgs, ann(draft_safe=True, idempotent=True), lambda s, a: family_actions.publish(s, a.project_id, a.export_id)),
     Tool("family_import", _d("Open a shared family file as a figure, or attach a shared file to an existing project as a reference."),
