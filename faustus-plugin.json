@@ -33,6 +33,7 @@
       {"uri": "hoard://nikias/figure/{id}", "path": "/#/figure/{id}"},
       {"uri": "hoard://nikias/reference/{project}/{id}", "path": "/#/project/{project}/reference/{id}"},
       {"uri": "hoard://nikias/export/{project}/{id}", "path": "/#/project/{project}/export/{id}"},
+      {"uri": "hoard://nikias/part/{project}/{id}", "path": "/#/project/{project}/part/{id}"},
       {"uri": "hoard://nikias/export/{id}", "path": "/#/project/{id}/export"}
     ],
     "handoffs": [

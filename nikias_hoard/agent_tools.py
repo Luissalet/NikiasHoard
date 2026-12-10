@@ -9,6 +9,8 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from datetime import date
+
 from . import family_actions, mesh_delivery, variant_handoffs
 from .config import DEFAULT_SETTINGS
 from .engine.render import VIEWS
@@ -94,6 +96,11 @@ class CreateArgs(BaseModel):
 
 class CatalogueArgs(ProjectId):
     atlas_uri: str = Field("", description="Shared project address. Omit to use the project's linked destination.")
+
+
+class ProductionPlanArgs(CatalogueArgs):
+    quantity: int = 1
+    requested_by: date
 
 
 class VariantArgs(ProjectId):
@@ -277,6 +284,11 @@ TOOLS = [
     Tool("variant_catalogue", _d("Catalogue this colour variant with its geometry, preview and family source."),
          CatalogueArgs, ann(draft_safe=True, idempotent=True),
          lambda s, a: variant_handoffs.catalogue(s, a.project_id, a.atlas_uri), timeout_s=900),
+    Tool("production_parts", _d("List the printable pieces of a figure with their stable part IDs."),
+         ProjectId, ann(read_only=True), lambda s, a: {"parts": variant_handoffs.production_parts(s, a.project_id)}),
+    Tool("variant_plan", _d("Send the figure's pieces, lot quantity and requested date to the production planner."),
+         ProductionPlanArgs, ann(draft_safe=True, idempotent=True),
+         lambda s, a: variant_handoffs.plan(s, a.project_id, a.atlas_uri, a.quantity, a.requested_by.isoformat())),
     Tool("variant_create", _d("Create an independently editable colour variant with the same geometry, regions and reference files."),
          VariantArgs, ann(draft_safe=True), lambda s, a: s.create_variant(a.project_id, a.name)),
     Tool("project_list", _d("The projects, newest first."), Empty, ann(read_only=True), lambda s, a: {"projects": s.projects()}),

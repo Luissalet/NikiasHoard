@@ -395,7 +395,7 @@ async function removeProject(p) {
 }
 
 // ------------------------------------------------------------------ family addresses
-const projectRoute = /^#\/project\/([A-Za-z0-9]{1,64})(?:\/(reference|export)(?:\/([A-Za-z0-9]{1,64}))?)?$/;
+const projectRoute = /^#\/project\/([A-Za-z0-9]{1,64})(?:\/(reference|export|part)(?:\/([A-Za-z0-9]{1,64}))?)?$/;
 const figureRoute = /^#\/figure\/([a-f0-9]{24})$/;
 let openRequest = 0;
 let arrived;
@@ -436,6 +436,7 @@ function clearProject() {
   $('related').removeAttribute('uri');
   $('related').removeAttribute('item-title');
   $('export-history').hidden = true;
+  $('print-parts').hidden = true;
   $('project-actions').hidden = true;
   drawResult();
   refreshButtons();
@@ -501,6 +502,9 @@ async function openProject(id, { arrival = false, target, targetId, entry } = {}
   try {
     const p = entry ? await call('project_create', { source: entry.path }) : await call('project_get', { project_id: id });
     if (request !== openRequest) return;
+    const pieces = target === 'part' ? (await call('production_parts', { project_id: p.id })).parts : null;
+    if (request !== openRequest) return;
+    if (pieces && !pieces.some((piece) => piece.id === targetId)) throw new ApiError('', '', 'not_found', 404);
     const ref = target === 'reference' && p.sources.find((source) => source.id === targetId);
     const record = target === 'export' && (targetId ? p.exports.find((row) => row.uri.endsWith('/' + targetId)) : p.exports[0]);
     if ((target === 'reference' && !ref) || (target === 'export' && targetId && !record)) throw new ApiError('', '', 'not_found', 404);
@@ -523,6 +527,9 @@ async function openProject(id, { arrival = false, target, targetId, entry } = {}
     } else if (record) {
       $('export-history').open = true;
       markArrival(document.getElementById('export-' + record.uri.split('/').pop()), p.name + ' · ' + fmtDate(record.when));
+    } else if (pieces) {
+      drawPrintParts(pieces);
+      markArrival($('part-' + targetId), p.name);
     } else markArrival($('studio'), p.name);
   } catch (err) {
     if (request !== openRequest) return;
@@ -604,7 +611,10 @@ $('related-jump').addEventListener('click', () => scrollToItem(related.shadowRoo
 
 // ------------------------------------------------------------------ project
 async function setProject(p) {
-  if (state.project?.id !== p.id) $('versions').open = false;
+  if (state.project?.id !== p.id) {
+    $('versions').open = false;
+    $('print-parts').hidden = true;
+  }
   state.project = p;
   store('last', p.id);
   if (projectRoute.exec(location.hash)?.[1] !== p.id) setRoute(p.id);
@@ -663,6 +673,48 @@ async function copyAddress(uri) {
     await modal({ title: tr('Copiar dirección', 'Copy address'), body: input, onOpen: () => input.select() });
   }
 }
+
+const partName = (part, index) => part.label || tr('Pieza ', 'Part ') + (index + 1);
+
+function drawPrintParts(parts) {
+  const box = $('print-parts');
+  box.hidden = false;
+  box.open = true;
+  $('print-parts-list').replaceChildren(...parts.map((part, i) =>
+    el('li', { id: 'part-' + part.id, tabindex: '-1' }, partName(part, i))));
+}
+
+$('variant-plan').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  const project = state.project;
+  button.disabled = true;
+  try {
+    const { parts } = await call('production_parts', { project_id: project.id });
+    if (state.project !== project) return;
+    const destination = el('input', { class: 'input', type: 'text', value: project.family_project?.uri || '' });
+    const quantity = el('input', { class: 'input', type: 'number', value: '1', min: '0' });
+    const date = el('input', { class: 'input', type: 'date', value: new Date().toLocaleDateString('sv-SE') });
+    const action = await modal({ title: tr('Planificar impresión', 'Plan printing'), body: [
+      el('label', { class: 'field' }, tr('Proyecto compartido', 'Shared project'), destination),
+      el('label', { class: 'field' }, tr('Cantidad de figuras', 'Number of figures'), quantity),
+      el('label', { class: 'field' }, tr('Fecha solicitada', 'Requested date'), date),
+      el('ol', {}, parts.map((part, i) => el('li', {}, partName(part, i))))],
+      buttons: [{ label: tr('Cancelar', 'Cancel'), value: null },
+        { label: tr('Crear plan', 'Create plan'), value: 'send', kind: 'primary' }],
+      validate: () => !destination.value.trim() ? tr('Indica el proyecto compartido.', 'Enter the shared project.') :
+        !date.value ? tr('Indica la fecha de impresión.', 'Enter the print date.') : '' });
+    if (!action || state.project !== project) return;
+    const receipt = await call('variant_plan', { project_id: project.id, atlas_uri: destination.value.trim(),
+      quantity: Number(quantity.value), requested_by: date.value });
+    if (receipt.status === 'pending') toast(tr('Plan en preparación.', 'Plan in progress.'));
+    else toast(tr('Plan creado.', 'Plan created.'), 'ok');
+    if (state.project?.id === project.id) await refreshProject(null);
+  } catch (err) {
+    fail(err);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 $('variant-catalogue').addEventListener('click', async (event) => {
   const button = event.currentTarget;

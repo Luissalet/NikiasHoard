@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from . import family_actions, family_related
-from .engine import export, labels
+from .engine import export, labels, printable
 from .errors import NikiasError
 from .hoard_link import fam_open, family
 
@@ -116,3 +116,35 @@ def catalogue(services: Services, project_id: str, atlas_uri: str = "") -> dict:
     else:
         raise NikiasError("unavailable", "La biblioteca de modelos no ha podido recibir la variante.")
     return save_destination(services, project_id, target, "catalogue_variant", body, result)
+
+def production_parts(services: Services, project_id: str) -> list[dict]:
+    project = services.store.get(project_id)
+    figure = services._figure(project_id)
+    components = printable.shells(figure.mesh.F, len(figure.mesh.P))
+    counts = np.bincount(components)
+    main = int(counts.argmax())
+    rows = [{"id": f"shell{index}", "label": None, "triangles": int(count)} for index, count in enumerate(counts)
+            if index == main or count >= printable.SPECK_FACES]
+    if len(rows) == 1:
+        rows[0]["label"] = project["name"]
+    return rows + [{"id": f"file{index}", "label": source.get("name") or Path(source["path"]).stem, "triangles": None}
+                   for index, source in enumerate(project["source"].get("parts", []))]
+
+
+def plan(services: Services, project_id: str, atlas_uri: str, quantity: int, requested_by: str) -> dict:
+    with services._lock:
+        project = services.store.get(project_id)
+        rows = production_parts(services, project_id)
+        digest = hashlib.sha256(_digest(services.store.dir(project_id) / "mesh.npz").encode())
+        for row in rows:
+            digest.update(json.dumps(row, sort_keys=True).encode())
+        revision = digest.hexdigest()
+    target = shared_project(project, atlas_uri)
+    parts = [{"line_id": row["id"], "part_ref": {
+        "uri": f"hoard://nikias/part/{project_id}/{row['id']}", "revision": revision, "locator": row["id"],
+    }, "quantity": 1, "unit": "piece"} for row in rows]
+    body = envelope(project, target, "plan_from_parts", revision, {
+        "parts": parts, "quantity": quantity, "requested_by": requested_by,
+    })
+    result = family_actions._call("dantzig", "plan_from_parts", body)
+    return save_destination(services, project_id, target, "plan_from_parts", body, result)

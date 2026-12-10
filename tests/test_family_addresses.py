@@ -26,6 +26,7 @@ CASES = [
     ("hoard://nikias/figure/abcd", None, "/#/figure/abcd"),
     ("hoard://nikias/reference/ab12cd34ef/ref1", None, "/#/project/ab12cd34ef/reference/ref1"),
     ("hoard://nikias/export/ab12cd34ef/ex1", None, "/#/project/ab12cd34ef/export/ex1"),
+    ("hoard://nikias/part/ab12cd34ef/shell0", None, "/#/project/ab12cd34ef/part/shell0"),
     ("hoard://nikias/project/ab12cd34ef#anything", None, "/#/project/ab12cd34ef"),
 ]
 NOT_LINKED = ["hoard://nikias/palette/p1", "hoard://nikias/project/a/b"]
@@ -88,7 +89,7 @@ def memory(monkeypatch):
 def test_open_patterns_are_valid_for_the_hub(tmp_path):
     declared = _manifest()["x-family"]["open"]
     answer = _hub_resolve(tmp_path, [])
-    assert answer["errors"] == [] and answer["patterns"] == len(declared) == 5
+    assert answer["errors"] == [] and answer["patterns"] == len(declared) == 6
     assert declared[0] == {"uri": family_related.URI_PREFIX + "{id}", "path": family_related.OPEN_PATH}
 
 
@@ -300,3 +301,28 @@ def test_catalogue_variant_uploads_geometry_and_preview_and_keeps_destination(cl
     assert calls[0] == calls[1] and calls[0]["payload"]["variant_of"]["uri"] == original["uri"]
     [destination] = call(client, "project_get", project_id=copy["id"])["deliveries"]
     assert destination["ref"] == receipt["result"]
+
+def test_plan_printing_uses_each_part_and_reuses_the_request(client, monkeypatch):
+    from nikias_hoard import family_actions
+
+    sent = []
+    def remote(app, tool, args, **_):
+        if tool == "atlas_project":
+            result = {"project": {"id": "sample", "revision": "space-r1"}}
+        else:
+            assert (app, tool) == ("dantzig", "plan_from_parts")
+            sent.append(args)
+            result = {"status": "done", "result": {"uri": "hoard://dantzig/plan/sample", "revision": "plan-r1"}}
+        return {"ok": True, "result": result}
+
+    monkeypatch.setattr(family_actions.family, "call", remote)
+    project = call(client, "project_create", source=str(client.lib / "Amy.stl"))
+    args = {"project_id": project["id"], "atlas_uri": "hoard://atlas/project/sample",
+            "quantity": 4, "requested_by": "2027-01-20"}
+    result = call(client, "variant_plan", **args)
+    assert call(client, "variant_plan", **args) == result and sent[0] == sent[1]
+    assert sent[0]["payload"]["quantity"] == 4 and sent[0]["payload"]["requested_by"] == "2027-01-20"
+    parts = sent[0]["payload"]["parts"]
+    assert {row["line_id"] for row in parts} == {"shell0", "file0", "file1"}
+    assert all(row["part_ref"]["uri"].startswith("hoard://nikias/part/") for row in parts)
+    assert call(client, "project_get", project_id=project["id"])["deliveries"][0]["ref"] == result["result"]
