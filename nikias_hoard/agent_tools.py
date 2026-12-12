@@ -363,9 +363,9 @@ TOOLS = [
          ann(draft_safe=True), lambda s, a: s.clean(a.project_id, a.min_patch, a.smooth), timeout_s=300),
     Tool("figure_look", _d("See the figure: clay, numbered regions, colours, or clay next to colour; any view or a close-up.",
                            synonyms="ver figura, render, comparar"), LookArgs, ann(read_only=True), _look, timeout_s=300, capped=False),
-    Tool("result_export", _d("Write painted 3MF, standard-colour 3MF, OBJ, solid colour parts and the palette. Use formats=['orca'] for Hub slicing with filament presets in palette order.",
+    Tool("result_export", _d("Write painted 3MF, standard-colour 3MF, OBJ, solid colour parts and the palette. Check material_checks for face and solid assignments read back from each 3MF. Use formats=['orca'] for Hub slicing with filament presets in palette order.",
                              synonyms="exportar, 3MF, multicolor, guardar"), ExportArgs, ann(draft_safe=True),
-         lambda s, a: s.export(a.project_id, a.formats, a.folder, a.variants, a.repair, a.split, a.skin_depth, a.height_mm), timeout_s=900),
+         lambda s, a: s.export(a.project_id, a.formats, a.folder, a.variants, a.repair, a.split, a.skin_depth, a.height_mm), timeout_s=900, capped=False),
     Tool("print_check", _d("Is the figure printable as it is: open edges, edges shared by more than two faces, faces turned the wrong way, shells pointing inwards, "
                            "repeated and empty faces, dust, and the loose pieces with which of them would hang in the air. With repair, also what the automatic "
                            "repair leaves.", synonyms="imprimible, estanco, normales, piezas flotantes, reparar malla"), PrintCheckArgs, ann(read_only=True),

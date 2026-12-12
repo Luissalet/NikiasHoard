@@ -72,6 +72,10 @@ se miden en proporción a la figura.
   sus colores. Los archivos se guardan en `Multicolor` junto a la figura o en una subcarpeta de su colección
   dentro de la carpeta de exportación configurada.
   Indica la altura en milímetros para escalar la salida de forma uniforme y ver sus dimensiones.
+  Al exportar se vuelve a abrir cada 3MF y se comparan los materiales por triángulo pintado o por sólido.
+  Despliega un archivo para ver los recuentos por color, incluidas las caras sin pintar que toman el color 1.
+  Revisa las diferencias antes de laminar. La comprobación cubre las asignaciones digitales. Los perfiles de
+  filamento y el comportamiento del laminador dependen de la configuración de impresión.
 - **Versiones del coloreado.** Guarda versiones de la paleta y la pintura o usa la paleta de otro proyecto. Compara la figura original y la coloreada antes de exportar. Crea una variante independiente con la misma malla y regiones, alterna entre los colores de origen y los actuales y envía el resultado al catálogo o al planificador de impresión.
 - **Mallas separadas por color.** La exportación 3MF puede guardar una malla por color como objetos (`parts`),
   piezas de un objeto (`parts-bambu`) o volúmenes de un objeto (`parts-prusa`). El color con más superficie forma

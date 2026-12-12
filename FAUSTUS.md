@@ -89,6 +89,11 @@ El control de comparación del estudio usa figure_look con what=compare y permit
 - Pictures (`figure_look`): `what` color, regions (numbered), clay, model (colours before reducing),
   compare (clay next to colour), sources; a named view, several views in a grid, `yaw`/`pitch`, or a close-up
   `region` [x, y, z, radius]. Rendered on the CPU by sampling the surface; back faces are culled on closed figures.
+- `result_export` reopens each written 3MF and returns `material_checks` in the UI call and over MCP.
+  Inspect `verified`, `problems` and `colors` per file. One-based slots show expected and actual face or solid
+  counts. For faces, `painted` excludes `unpainted_faces` assigned to slot 1. Up to five `examples` identify
+  changed assignments by one-based position in the file, even when counts agree. A failed check leaves the
+  files available. This checks digital assignments at export time without running a slicer.
 - Export (`result_export`): `bambu` (3MF laid out as Bambu Studio and OrcaSlicer save a project: the object as a
   component, its mesh in `3D/Objects/object_1.model` with `paint_color` per triangle, `Metadata/model_settings.config`),
   `orca` (native triangle painting with external filament presets), `prusa` (3MF with `slic3rpe:mmu_segmentation`), `color` (3MF materials extension colour group), `obj` (OBJ + MTL), `stl` (one STL of

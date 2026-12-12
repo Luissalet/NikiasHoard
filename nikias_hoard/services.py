@@ -26,6 +26,7 @@ from scipy.spatial import cKDTree
 
 from . import __version__, director, family_related
 from .config import FORMATS, Config, Settings
+from .engine import material_check
 from .engine import blender, export, export_parts, labels as lab, mesh as meshes, modelio, palette as pal, printable, regions as reg, render, solids, source, threemf_read
 from .errors import NikiasError
 from .hoard_link.tokens import read_or_create_token
@@ -1104,17 +1105,21 @@ class Services:
         files: list[str] = []
         printability: list[dict[str, Any]] = []
         piece_files: list[str] = []
+        material_checks: list[dict[str, Any]] = []
         wanted_parts = [f for f in formats if f in export_parts.PART_DIALECTS]
 
         def write(stem: str, mesh: meshes.Mesh, labels: np.ndarray, main: bool = False) -> None:
             stem += size_suffix
             if height_mm is not None:
                 mesh = meshes.Mesh(mesh.P * scale, mesh.F, mesh.name)
+            unpainted = int((labels == UNSET).sum())
             labels = np.where(labels == UNSET, 0, labels)
             for f in formats:
                 if f in export.DIALECTS:
                     suffix = {"bambu": "Bambu-Orca", "orca": "OrcaSlicer", "prusa": "Prusa", "color": "color"}[f]
-                    files.append(str(export.write_3mf(out_dir / f"{stem} {suffix}.3mf", mesh.P, mesh.F, labels, entries, stem, f)))
+                    path = export.write_3mf(out_dir / f"{stem} {suffix}.3mf", mesh.P, mesh.F, labels, entries, stem, f)
+                    files.append(str(path))
+                    material_checks.append(material_check.check(path, f, entries, unpainted, faces=mesh.F, labels=labels))
                 elif f == "obj":
                     files.extend(str(x) for x in export.write_obj(out_dir / f"{stem} color.obj", mesh.P, mesh.F, labels, entries, stem))
                 elif f == "stl":
@@ -1124,7 +1129,9 @@ class Services:
                     parts, check = self._solids(mesh, labels, repair, depth)
                     suffix = {"parts": "partes", "parts-bambu": "partes Bambu-Orca", "parts-prusa": "partes Prusa"}
                     for f in wanted_parts:
-                        files.append(str(export_parts.write_parts_3mf(out_dir / f"{stem} {suffix[f]}.3mf", parts, entries, stem, f)))
+                        path = export_parts.write_parts_3mf(out_dir / f"{stem} {suffix[f]}.3mf", parts, entries, stem, f)
+                        files.append(str(path))
+                        material_checks.append(material_check.check(path, f, entries, unpainted, parts=parts))
                     printability.append({"name": stem, **check})
                 except Exception as exc:                      # one figure's solids failing must not lose the other files
                     log.exception("solids of %s", stem)
@@ -1175,7 +1182,7 @@ class Services:
         project["exports"] = [record, *project.get("exports", [])[:4]]
         self.store.save(project)
         return {"uri": family_related.export_uri(pid, record), "folder": str(out_dir), "files": files, "variants": done_variants, "variants_failed": failed, "uncolored_faces": unset,
-                "printability": printability, "pieces": [Path(f).name for f in piece_files],
+                "printability": printability, "pieces": [Path(f).name for f in piece_files], "material_checks": material_checks,
                 "size_mm": [round(float(value * scale), 3) for value in fig.mesh.extents],
                 "note": "Las caras sin colorear salen con el color 1." if unset else ""}
 

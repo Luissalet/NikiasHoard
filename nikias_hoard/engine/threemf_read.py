@@ -83,6 +83,8 @@ def _model(z: zipfile.ZipFile, member: str) -> dict[str, Any]:
     objects: dict[str, dict[str, Any]] = {}
     items: list[tuple[str, Optional[str]]] = []
     colors: list[str] = []
+    materials: list[str] = []
+    groups: dict[str, str] = {}
     meta: dict[str, str] = {}
     cur: Optional[dict[str, Any]] = None
     parents: list[ET.Element] = []
@@ -93,6 +95,7 @@ def _model(z: zipfile.ZipFile, member: str) -> dict[str, Any]:
                 parents.append(el)
                 if el.tag == CORE + "object":
                     cur = {"P": array("d"), "F": array("i"), "codes": [], "pids": [], "components": [], "kinds": set()}
+                    cur.update(pid=el.get("pid"), pindex=el.get("pindex"), triangle_groups=set())
                     objects[el.get("id") or ""] = cur
                 continue
             parents.pop()
@@ -111,12 +114,22 @@ def _model(z: zipfile.ZipFile, member: str) -> dict[str, Any]:
                 else:
                     cur["codes"].append(None)
                 cur["pids"].append(el.get("p1"))
+                if "pid" in el.attrib:
+                    cur["triangle_groups"].add(el.get("pid"))
+                if "p2" in el.attrib or "p3" in el.attrib:
+                    cur["vertex_colors"] = True
             elif tag == CORE + "component" and cur is not None:
                 cur["components"].append((el.get(PROD + "path"), el.get("objectid"), el.get("transform")))
             elif tag == CORE + "item":
                 items.append((el.get("objectid") or "", el.get("transform")))
             elif tag == MAT + "color":
                 colors.append(el.get("color") or "")
+            elif tag == MAT + "colorgroup":
+                groups["color"] = el.get("id")
+            elif tag == CORE + "basematerials":
+                groups["base"] = el.get("id")
+            elif tag == CORE + "base":
+                materials.append(el.get("displaycolor") or "")
             elif tag == CORE + "metadata":
                 meta[el.get("name") or ""] = el.text or ""
             elif tag == CORE + "object":
@@ -125,7 +138,7 @@ def _model(z: zipfile.ZipFile, member: str) -> dict[str, Any]:
             seen += 1
             if seen % 4096 == 0 and parents and parents[-1].tag in (CORE + "vertices", CORE + "triangles", CORE + "components"):
                 parents[-1].clear()          # drop the children already read: the tree never grows with the figure
-    return {"objects": objects, "items": items, "colors": colors, "meta": meta}
+    return {"objects": objects, "items": items, "colors": colors, "meta": meta, "materials": materials, "groups": groups}
 
 
 def _object_mesh(z: zipfile.ZipFile, models: dict[str, dict[str, Any]], member: str, oid: str, M: Optional[np.ndarray],
@@ -193,7 +206,13 @@ def _palette(z: zipfile.ZipFile, names: set[str], top: dict[str, Any], dialect: 
         colours = settings.get("filament_colour") if isinstance(settings, dict) else None
         if colours:
             return ["#" + str(c).lstrip("#")[:6].lower() for c in colours]
-    return ["#" + h.lower() for h in HEX.findall(top["meta"].get("Description", ""))]
+    description = top["meta"].get("Description", "")
+    # A user-supplied filament name may itself contain a hex colour.
+    if description.startswith(("Filaments: 1 = ", "Colours: 1 = ")):
+        colors = re.findall(r"#([0-9a-fA-F]{6})(?=; \d+ = |$)", description)
+        if colors:
+            return ["#" + h.lower() for h in colors]
+    return ["#" + h.lower() for h in HEX.findall(description)]
 
 
 def read_3mf(path: Path) -> dict[str, Any]:

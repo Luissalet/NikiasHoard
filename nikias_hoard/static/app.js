@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from '/vendor/three/OrbitControls.js';
 import { enhance } from '/api/family/uri-links.js';
 import { lang, tr, translateStatic } from '/i18n.js';
+import { materialReport } from '/materials.js';
 import { $, el, api, toast, fail, modal, askText, confirmBox, nf, store, isTyping, fmtDate, ApiError } from '/ui.js';
 
 translateStatic();
@@ -1191,8 +1192,10 @@ async function exportDialog() {
     const out = await call('result_export', { project_id: p.id, formats: boxes.map((b) => b.querySelector('input')).filter((i) => i.checked).map((i) => i.value), variants: variants.checked,
       repair: repair.checked, split: split.checked, skin_depth: Number(depth.value) || null, height_mm: Number(height.value) || null });
     $('loading').hidden = true;
-    await modal({ title: tr('Exportado', 'Exported'), body: [el('p', { text: out.folder }), el('div', { class: 'files', text: out.files.map((f) => f.split(/[\\/]/).pop()).join('\n') }),
-      out.note ? el('p', { text: out.note }) : null, out.pieces.length ? el('p', { text: `Piezas sueltas: ${out.pieces.join(', ')}` }) : null,
+    const review = out.material_checks?.some(c => !c.verified);
+    await modal({ title: review ? tr('Revisa los materiales', 'Check the materials') : tr('Exportado', 'Exported'),
+      body: [materialReport(out.material_checks), el('p', { text: out.folder }), el('div', { class: 'files', text: out.files.map((f) => f.split(/[\\/]/).pop()).join('\n') }),
+      out.note && !out.material_checks?.length ? el('p', { text: out.note }) : null, out.pieces.length ? el('p', { text: `Piezas sueltas: ${out.pieces.join(', ')}` }) : null,
       ...out.printability.map((c) => el('p', { text: c.error ? `${c.name}: no se pudieron escribir los sólidos (${c.error})` : `${c.name}: ${c.solids.map((x) => `color ${x.color} ${x.closed ? 'cerrado' : 'abierto'}`).join(', ')}` })), out.variants_failed.length ? el('p', { text: `No se pudieron leer: ${out.variants_failed.map((v) => v.name).join(', ')}` }) : null] });
     await refreshProject(null);
   } catch (err) { fail(err); } finally { $('loading').hidden = true; }
