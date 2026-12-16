@@ -10,3 +10,5 @@ __pycache__/
 *.log
 OBJETIVOS.md
 PENDIENTES.md
+.faustus/
+.faustus-tmp/
