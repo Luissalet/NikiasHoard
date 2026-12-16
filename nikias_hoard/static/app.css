@@ -243,3 +243,23 @@ img.sheet { width: 100%; border-radius: 8px; border: 1px solid var(--hoard-borde
 .family-picker-results .btn { flex-wrap: wrap; justify-content: flex-start; text-align: left; min-height: 44px;
   height: auto; padding-block: 6px; white-space: normal; overflow-wrap: anywhere; }
 .family-picker-results small { flex: 0 0 100%; }
+
+/* review of a batch */
+#batch-toolbar { flex-wrap: wrap; }
+#batch-wish { flex: 1 1 140px; min-width: 0; }
+.batch-bar { display: block; width: 100%; }
+dialog.review { width: min(1500px, 98vw); max-width: none; height: 94vh; max-height: 94vh; padding: 14px; }
+dialog.review[open] { display: flex; flex-direction: column; gap: 10px; }
+.review-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.review-head h2 { margin: 0; }
+.review-filters { flex-wrap: wrap; align-self: flex-start; }
+.review-grid { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); align-content: start; gap: 12px; }
+.review-card { border: 1px solid var(--hoard-border); border-radius: 10px; padding: 8px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.review-card.accepted { border-color: var(--hoard-accent); }
+.review-card.rejected .review-picture { opacity: .45; }
+.review-card h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.review-card .row { flex-wrap: wrap; }
+.review-picture { display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; background: #18161c; cursor: pointer; overflow: hidden; }
+.review-picture img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.review-picture.empty { display: grid; place-items: center; color: var(--hoard-muted); cursor: default; }
+@media (max-width: 760px) { dialog.review .btn { min-height: 40px; } }

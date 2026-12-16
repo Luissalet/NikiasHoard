@@ -25,6 +25,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from . import __version__, director, family_related
+from .batches import Batches
 from .config import FORMATS, Config, Settings
 from .engine import material_check
 from .engine import blender, export, export_parts, labels as lab, mesh as meshes, modelio, palette as pal, printable, regions as reg, render, solids, source, threemf_read
@@ -76,7 +77,6 @@ class Services:
         self.started = time.time()
         self.jobs: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
         self._queue: deque[str] = deque()
-        self._batches: dict[str, dict[str, Any]] = {}
         self._worker: Optional[threading.Thread] = None
         self._worker_enabled = False
         self._lock = threading.RLock()
@@ -84,6 +84,7 @@ class Services:
         self._figures: "OrderedDict[str, Figure]" = OrderedDict()
         self._library: Optional[dict[str, Any]] = None
         self._reference_index: Optional[list[tuple[str, str]]] = None
+        self.batches = Batches(self, config.data_dir / "batches")
 
     # ------------------------------------------------------------------ lifecycle
     def start(self) -> None:
@@ -94,6 +95,7 @@ class Services:
                     worker = threading.Thread(target=self._run, name="nikias-worker", daemon=True)
                     worker.start()
                     self._worker = worker
+            self.batches.resume()
 
     def stop(self) -> None:
         with self._worker_ready:
@@ -108,7 +110,9 @@ class Services:
         found = blender.find_blender(self.settings["blender"])
         return {"version": __version__, "projects": len(self.store.list()), "library_dirs": self.settings["library_dirs"],
                 "blender": found or "", "model": self.llm.status(), "formats": list(export.DIALECTS) + ["obj", "stl"],
-                "jobs": [self._job_public(j) for j in self.jobs.values() if j["state"] in ("queued", "running")]}
+                "jobs": [self._job_public(j) for j in self.jobs.values() if j["state"] == "running" or (j["state"] == "queued" and not j["kind"].startswith("batch"))],
+                "batches": [{k: b[k] for k in ("id", "name", "counts")} for b in self.batches.list()
+                            if b["counts"]["queued"] or b["counts"]["running"] or b["counts"]["to_review"]]}
 
     def forget_listings(self) -> None:
         with self._lock:
@@ -604,51 +608,44 @@ class Services:
         return self._enqueue("color", pid, {"mode": mode, "colors": int(colors or 0), "wish": wish.strip(), "source_id": source_id,
                                              "rounds": int(rounds)})
 
-    def start_batch(self, figure_ids: list[str], colors: int = 0) -> dict[str, Any]:
-        batch_id = self.store.new_id()
-        batch = {"id": batch_id, "colors": colors, "items": {}}
-        with self._lock:
-            self._batches[batch_id] = batch
-        for figure_id in dict.fromkeys(figure_ids):
-            item = {"figure_id": figure_id, "name": "", "project_id": None, "job": None, "error": ""}
-            self._queue_batch_item(item, colors)
-            with self._lock:
-                batch["items"][figure_id] = item
-        return self.batch(batch_id)
+    def color_now(self, pid: str, say, *, colors: int = 0, wish: str = "") -> dict[str, Any]:
+        """Colour a project inside the job that is running (a figure of a batch)."""
+        project = self.store.get(pid)
+        if any(s["kind"] == "model" and s.get("good") for s in project["sources"]):
+            return self._color_from_model(pid, say, {"colors": int(colors or 0), "source_id": ""})
+        st = self.llm.status()
+        if not st["available"]:
+            raise NikiasError("unavailable", "No hay modelo de visión disponible para colorear con IA.", st.get("reason", ""))
+        return director.run(self, pid, say, {"mode": "ai", "colors": int(colors or 0), "wish": wish, "source_id": "", "rounds": -1})
 
-    def _queue_batch_item(self, item: dict[str, Any], colors: int) -> None:
-        try:
-            entry = self.library_figure(item["figure_id"])
-            item["name"] = entry["name"]
-            project = self.create_project(entry["path"])
-            item["project_id"] = project["id"]
-            with self._lock:
-                job = self.start_color(project["id"], colors=colors)
-                item["job"] = self.jobs[job["id"]]
-        except NikiasError as exc:
-            item["error"] = exc.message
+    def enqueue_batch(self, kind: str, params: dict[str, Any], before=None) -> dict[str, Any]:
+        """Queue one step of a batch. Its project is not known until the worker opens the figure."""
+        with self._worker_ready:
+            job = self._new_job(kind, "", params)
+            if before is not None:
+                before(job)
+            if self.config.background and self._worker is not None:
+                self._queue.append(job["id"])
+                self._worker_ready.notify()
+                return job
+        self._execute(job)
+        return job
 
-    def batch(self, batch_id: str) -> dict[str, Any]:
-        with self._lock:
-            batch = self._batches.get(batch_id)
-            if batch is None:
-                raise NikiasError("not_found", "El lote ya no está disponible.")
-            return {"id": batch_id, "colors": batch["colors"], "items": [
-                {**item, "job": self._job_public(item["job"]) if item["job"] else None}
-                for item in batch["items"].values()
-            ]}
-
-    def retry_batch_item(self, batch_id: str, figure_id: str) -> dict[str, Any]:
-        with self._lock:
-            batch = self._batches.get(batch_id)
-            item = batch["items"].get(figure_id) if batch else None
-            if item is None:
-                raise NikiasError("not_found", "La figura ya no está en el lote.")
-            if item["job"] and item["job"]["state"] not in ("error", "cancelled"):
-                return self.batch(batch_id)
-            item.update(job=None, error="")
-            self._queue_batch_item(item, batch["colors"])
-            return self.batch(batch_id)
+    def review_picture(self, pid: str, size: int = 420) -> bytes:
+        """Four sides of the coloured figure in one small picture, kept until the colouring changes."""
+        d = self.store.dir(pid)
+        project = self.store.get(pid)
+        stamp = (d / "labels.npy").stat().st_mtime_ns if (d / "labels.npy").is_file() else 0
+        key = hashlib.sha256(json.dumps([stamp, [c["hex"] for c in project["palette"]], size]).encode()).hexdigest()[:24]
+        cache = d / "review.jpg"
+        note = d / "review.key"
+        if cache.is_file() and note.is_file() and note.read_text(encoding="utf-8") == key:
+            return cache.read_bytes()
+        from PIL import Image
+        sheet = Image.open(io.BytesIO(self.look(pid, "color", size=size, views=["front", "left", "back", "right"])))
+        sheet.convert("RGB").save(cache, "JPEG", quality=88)
+        note.write_text(key, encoding="utf-8")
+        return cache.read_bytes()
 
     def model_samples(self, pid: str, sid: str) -> tuple[np.ndarray, np.ndarray]:
         f = self.store.dir(pid) / f"src_{sid}.npz"
@@ -1232,21 +1229,25 @@ class Services:
                 job.update(state="cancelled", stage="cancelado", finished=time.time())
             return self._job_public(job)
 
+    def _new_job(self, kind: str, pid: str, params: Optional[dict[str, Any]]) -> dict[str, Any]:
+        job = {"id": uuid.uuid4().hex[:10], "kind": kind, "project_id": pid, "state": "queued", "stage": "en cola", "progress": 0.0,
+               "error": "", "created": time.time(), "finished": None, "result": None, "params": params or {}, "cancellable": True,
+               "cancel_requested": False}
+        self.jobs[job["id"]] = job
+        while len(self.jobs) > 60:
+            expired = next((k for k, v in self.jobs.items() if v["state"] not in ("queued", "running")), None)
+            if expired is None:
+                break
+            self.jobs.pop(expired)
+        return job
+
     def _enqueue(self, kind: str, pid: str, params: Optional[dict[str, Any]] = None) -> dict[str, Any]:
         self.store.get(pid)
         with self._worker_ready:
             for j in self.jobs.values():
                 if j["project_id"] == pid and j["state"] in ("queued", "running"):
                     raise NikiasError("busy", "Ese proyecto ya tiene un trabajo en marcha.", "Consulta job_status y espera a que acabe.")
-            job = {"id": uuid.uuid4().hex[:10], "kind": kind, "project_id": pid, "state": "queued", "stage": "en cola", "progress": 0.0,
-                   "error": "", "created": time.time(), "finished": None, "result": None, "params": params or {}, "cancellable": True,
-                   "cancel_requested": False}
-            self.jobs[job["id"]] = job
-            while len(self.jobs) > 60:
-                expired = next((k for k, v in self.jobs.items() if v["state"] not in ("queued", "running")), None)
-                if expired is None:
-                    break
-                self.jobs.pop(expired)
+            job = self._new_job(kind, pid, params)
             if self.config.background and self._worker is not None:
                 self._queue.append(job["id"])
                 self._worker_ready.notify()
@@ -1279,7 +1280,11 @@ class Services:
 
         try:
             params = job["params"]
-            if params["mode"] == "model":
+            if job["kind"] == "batch_color":
+                job["result"] = self.batches.run_item(job, say)
+            elif job["kind"] == "batch_export":
+                job["result"] = self.batches.run_export(job, say)
+            elif params["mode"] == "model":
                 job["result"] = self._color_from_model(job["project_id"], say, params)
             else:
                 job["result"] = director.run(self, job["project_id"], say, params)
@@ -1295,3 +1300,5 @@ class Services:
             job["state"], job["error"] = "error", f"{type(exc).__name__}: {exc}"
         with self._lock:
             job.update(cancellable=False, finished=job["finished"] or time.time())
+        if job["kind"].startswith("batch"):
+            self.batches.finished(job)

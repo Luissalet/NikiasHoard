@@ -36,6 +36,18 @@
         <button class="tab active" data-tab="library" role="tab" id="tab-library" aria-selected="true" aria-controls="pane-library">Biblioteca</button>
         <button class="tab" data-tab="projects" role="tab" id="tab-projects" aria-selected="false" aria-controls="pane-projects" tabindex="-1">Proyectos</button>
       </div>
+      <section id="batch-results" class="card" hidden>
+        <h2>Coloreado por lotes <small id="batch-name"></small></h2>
+        <span class="job-bar batch-bar"><span id="batch-fill"></span></span>
+        <p id="batch-progress" role="status"></p>
+        <div id="batch-items"></div>
+        <div class="row">
+          <button class="btn small primary" type="button" id="batch-review">Revisar</button>
+          <button class="btn small" type="button" id="batch-again" hidden>Reintentar las que fallaron</button>
+          <button class="btn small" type="button" id="batch-stop" hidden>Parar</button>
+          <button class="btn small" type="button" id="batch-close">Ocultar</button>
+        </div>
+      </section>
       <div class="pane" id="pane-library" role="tabpanel" aria-labelledby="tab-library">
         <div class="row">
           <input type="search" id="lib-search" class="input" placeholder="Buscar una figura" aria-label="Buscar en la biblioteca">
@@ -50,17 +62,15 @@
         <select id="lib-group" class="input" aria-label="Colección"></select>
         <div class="row" id="batch-toolbar" hidden>
           <input type="number" id="batch-colors" class="input" min="2" max="16" aria-label="Colores por figura">
+          <input type="text" id="batch-wish" class="input" maxlength="500" placeholder="Indicación para todas (opcional)" aria-label="Indicación para todas (opcional)">
           <button class="btn primary" type="button" id="batch-start" disabled>Colorear selección</button>
+          <button class="btn" type="button" id="batch-group">Colorear la colección entera</button>
+          <button class="btn" type="button" id="batch-open">Lotes anteriores</button>
         </div>
         <p id="library-status" class="hint" role="status" hidden></p>
         <button id="library-retry" class="btn small" type="button" hidden>Reintentar</button>
         <div id="lib-list" class="list"></div>
       </div>
-      <section id="batch-results" class="card" hidden>
-        <h2>Coloreado por lotes</h2>
-        <p id="batch-progress" role="status"></p>
-        <div id="batch-items"></div>
-      </section>
       <div class="pane" id="pane-projects" role="tabpanel" aria-labelledby="tab-projects" hidden>
         <input type="search" class="input" id="project-search" placeholder="Buscar proyectos" aria-label="Buscar proyectos">
         <p id="projects-status" class="hint" role="status" hidden></p>

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from '/vendor/three/OrbitControls.js';
 import { enhance } from '/api/family/uri-links.js';
 import { lang, tr, translateStatic } from '/i18n.js';
+import { initBatches, resumeBatch } from '/batches.js';
 import { materialReport } from '/materials.js';
 import { $, el, api, toast, fail, modal, askText, confirmBox, nf, store, isTyping, fmtDate, ApiError } from '/ui.js';
 
@@ -226,47 +227,6 @@ async function loadFaces(which = 'both') {
 // ------------------------------------------------------------------ library
 let libraryRequest = 0;
 const batchSelection = new Set();
-let batchTimer;
-
-function drawBatch(batch) {
-  clearTimeout(batchTimer);
-  const items = batch.items;
-  const labels = {
-    queued: tr('En cola', 'Queued'), running: tr('Coloreando', 'Colouring'), done: tr('Listo', 'Ready'),
-    error: tr('Error', 'Error'), cancelled: tr('Cancelado', 'Cancelled')
-  };
-  const stateOf = (item) => item.job?.state || 'error';
-  $('batch-results').hidden = false;
-  const done = items.filter((item) => stateOf(item) === 'done').length;
-  $('batch-progress').textContent = tr(done + ' de ' + items.length + ' listas', done + ' of ' + items.length + ' ready');
-  $('batch-items').replaceChildren(...items.map((item) => {
-    const status = stateOf(item);
-    const label = item.name || tr('Figura no disponible', 'Figure unavailable');
-    return el('div', { class: 'batch-item' },
-      item.project_id ? el('button', { type: 'button', class: 'btn small', onclick: () => openProject(item.project_id) }, label) : el('span', {}, label),
-      el('small', {}, labels[status], status === 'running' ? ' ' + Math.round(item.job.progress * 100) + '%' : ''),
-      item.error || item.job?.error ? el('small', { class: 'hint' }, item.error || item.job.error) : null,
-      ['error', 'cancelled'].includes(status) ? el('button', { type: 'button', class: 'btn small', onclick: async (event) => {
-        event.currentTarget.disabled = true;
-        try { drawBatch(await call('batch_retry', { batch_id: batch.id, figure_id: item.figure_id })); }
-        catch (err) { fail(err); refreshBatch(batch.id); }
-      } }, tr('Reintentar', 'Retry')) : null);
-  }));
-  if (items.some((item) => ['queued', 'running'].includes(stateOf(item)))) {
-    batchTimer = setTimeout(() => refreshBatch(batch.id), 1500);
-  }
-}
-
-async function refreshBatch(id) {
-  try {
-    const batch = await call('batch_status', { batch_id: id });
-    if (store('batch') === id) drawBatch(batch);
-  } catch (err) {
-    if (err.status === 404) store('batch', null);
-    else fail(err);
-  }
-}
-
 $('batch-select').addEventListener('click', () => {
   const toolbar = $('batch-toolbar');
   toolbar.hidden = !toolbar.hidden;
@@ -275,24 +235,6 @@ $('batch-select').addEventListener('click', () => {
   $('batch-start').disabled = !batchSelection.size;
   if (state.library) drawLibrary();
 });
-$('batch-start').addEventListener('click', async () => {
-  const button = $('batch-start');
-  button.disabled = true;
-  button.textContent = tr('Preparando lote…', 'Preparing batch…');
-  try {
-    const batch = await call('batch_start', { figure_ids: [...batchSelection], colors: Number($('batch-colors').value) || 0 });
-    store('batch', batch.id);
-    $('batch-select').click();
-    selectTab('projects');
-    drawBatch(batch);
-  } catch (err) {
-    fail(err);
-  } finally {
-    button.textContent = tr('Colorear selección', 'Colour selection');
-    button.disabled = !batchSelection.size;
-  }
-});
-
 async function loadLibrary(refresh = false) {
   const request = ++libraryRequest;
   const status = $('library-status');
@@ -1653,8 +1595,10 @@ document.addEventListener('keydown', (ev) => {
     [state.status, state.settings] = await Promise.all([api('/api/status'), call('settings_get')]);
   } catch (err) { fail(err); }
   refreshButtons();
-  if (store('batch')) refreshBatch(store('batch'));
-  if (state.status?.jobs?.length) watchJob(state.status.jobs[0]);
+  initBatches({ openProject, selection: batchSelection, library: () => state.library, group: () => state.group });
+  resumeBatch(state.status);
+  const job = state.status?.jobs?.find((j) => !j.kind.startsWith('batch'));
+  if (job) watchJob(job);
   const library = loadLibrary();
   if (location.hash) await routeAddress();
   else if (store('last')) await openProject(store('last'));

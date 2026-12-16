@@ -590,6 +590,49 @@ def test_batch_keeps_failed_figures_independent_and_retries_them(client, monkeyp
     assert attempted == [batch["items"][0]["project_id"], batch["items"][1]["project_id"], batch["items"][0]["project_id"]]
     assert call(client, "batch_status", batch_id=batch["id"]) == batch
 
+def test_collection_batch_is_reviewed_exported_and_resumed_after_a_restart(client, monkeypatch, tmp_path):
+    from nikias_hoard import director
+    from nikias_hoard.engine import threemf_read
+    from nikias_hoard.services import Services
+
+    svc = client.app.state.services
+    monkeypatch.setattr(svc.llm, "status", lambda: {"available": True})
+    wishes = []
+
+    def color(service, project_id, say, params):
+        wishes.append(params["wish"])
+        service.set_palette(project_id, colors=[{"hex": "#c12e1f"}, {"hex": "#1f5fc4"}])
+        service.paint(project_id, 0, everything=True)
+        service.paint(project_id, 1, regions=[0])
+        return {"ok": True}
+
+    monkeypatch.setattr(director, "run", color)
+    batch = call(client, "batch_start", group="sonic", wish="sin blanco")
+    assert batch["counts"]["total"] == 2 and batch["counts"]["to_review"] == 2 and wishes == ["sin blanco"] * 2
+    one, two = (i["figure_id"] for i in batch["items"])
+    picture = client.get(f"/api/projects/{batch['items'][0]['project_id']}/review.jpg")
+    assert picture.status_code == 200 and picture.content[:2] == b"\xff\xd8"
+    call(client, "batch_review", batch_id=batch["id"], figure_id=one, verdict="accepted")
+    again = call(client, "batch_retry", batch_id=batch["id"], figure_id=two, wish="botas rojas")
+    assert wishes[-1] == "sin blanco botas rojas" and again["counts"]["accepted"] == 1
+    assert len(call(client, "version_list", project_id=again["items"][1]["project_id"])["versions"]) == 1      # what it had before repeating
+    out = call(client, "batch_export", batch_id=batch["id"], formats=["bambu"], folder=str(tmp_path / "out"))
+    assert out["export"]["state"] == "done" and out["export"]["figures"] == 1
+    assert out["items"][0]["exported"]["verified"] and not out["items"][1]["exported"]
+    files = sorted((tmp_path / "out" / "Sonic").glob("*Bambu-Orca.3mf"))
+    assert files and set(np.unique(threemf_read.read_3mf(files[0])["labels"])) == {0, 1}
+    assert fails(client, "batch_export", batch_id=batch["id"])["error"]
+    assert fails(client, "batch_start", group="Sonic")["error"]                       # everything in it already has colours
+
+    svc.batches._rows[batch["id"]]["items"][two]["state"] = "running"                  # the app closed half way through
+    svc.batches._save(svc.batches._rows[batch["id"]])
+    later = Services(svc.config)
+    monkeypatch.setattr(later.llm, "status", lambda: {"available": True})
+    assert later.batches.resume() == 1
+    assert [i["state"] for i in later.batches.read(batch["id"])["items"]] == ["done", "done"]
+    assert later.batches.list()[0]["counts"]["accepted"] == 1
+
+
 def test_saved_colour_version_survives_reload_and_restores_palette(client):
     from nikias_hoard.services import Services
 

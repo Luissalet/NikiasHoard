@@ -19,7 +19,7 @@ se miden en proporción a la figura.
   buscar por nombre o filtrar por colección. Omite las carpetas `Multicolor` y muestra la foto si hay una con el mismo nombre en las carpetas de fotos. Con los sufijos
   predeterminados, `<figura> flat.stl` y `<figura> pivot.stl` son variantes. `<figura> base.stl` y las demás piezas
   que reconoce como sueltas aparecen dentro de su figura principal.
-- **Importación y lotes.** Importa un STL o un 3MF pintado y conserva su paleta y pintura. Selecciona varias figuras para colorearlas juntas y revisar o reintentar cada una.
+- **Importación y lotes.** Importa un STL o un 3MF pintado y conserva su paleta y pintura. Pon en cola una selección o una colección entera, que sigue aunque reinicies la app, revisa cada resultado en una rejilla con sus cuatro lados, acéptalo, corrígelo a mano o repítelo con otra indicación y exporta juntas las aceptadas.
 - **Proyecto.** Al abrir una figura, Nikias suelda sus triángulos, la mide y la corta en regiones. Guarda el proyecto
   por separado y vuelve a abrirlo al elegir el mismo STL. Admite hasta seis millones de triángulos después del soldado. Busca proyectos por nombre o colección y vuelve a abrir una variante desde los resultados.
 - **Regiones**: una figura fundida no tiene materiales, pero donde se juntan dos partes (una manga con un brazo, un
@@ -112,7 +112,7 @@ El bloque `x-knowledge` del manifiesto dice a la memoria central de la familia q
 | Biblioteca y proyectos | `status`, `library_scan`, `project_create`, `project_list`, `project_get`, `project_rename`, `project_delete` |
 | Referencias | `source_find`, `source_fetch`, `source_add`, `source_remove`, `source_look` |
 | Coloreado | `regions_set`, `color_start`, `job_status`, `job_cancel` |
-| Lotes | `batch_start`, `batch_status`, `batch_retry` |
+| Lotes | `batch_start`, `batch_list`, `batch_status`, `batch_review`, `batch_retry`, `batch_cancel`, `batch_export`, `batch_delete` |
 | Versiones y paletas | `version_list`, `version_save`, `version_compare`, `version_restore`, `palette_copy` |
 | Familia | `family_import`, `family_send_export`, `publish_to_memory` |
 | Paleta y pintura | `palette_set`, `paint`, `paint_undo`, `clean` |

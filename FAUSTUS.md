@@ -23,7 +23,13 @@ return MCP images). Connector preset: its own `faustus-plugin.json`.
   `NIKIAS_BRIDGE_AUTOSTART=0` to disable the bridge's own app launch. The app accepts `--host` (loopback by
   default) and `NIKIAS_ALLOWED_HOSTS` for additional allowed host names. For an exact port, use `PORT_STRICT=1`.
 project_create abre STL o 3MF. El 3MF pintado conserva malla, paleta y etiquetas por cara. La pintura subdividida se aproxima a un color por triángulo.
-batch_start encola figuras de la biblioteca, batch_status devuelve el estado por figura y batch_retry reintenta solo una figura. El lote vive durante la sesión del servidor y los proyectos quedan guardados.
+- Batches (`batches.py`, kept in `data/batches/<id>.json`): `batch_start` queues a list of figures or a whole collection
+  (`group`, `query`) with one instruction for all; a collection leaves out the figures that already have colours.
+  The queue goes on after a restart. `batch_status` gives the state, job, review and export of each figure and
+  `batch_list` the batches with their counts. `batch_review` accepts or rejects a result, `batch_retry` colours a
+  figure again with another instruction (the colouring it had stays as a version) or queues every failed one,
+  `batch_cancel` stops, `batch_export` writes the accepted figures in the background and `batch_delete` forgets the
+  batch and keeps its projects. `GET /api/projects/{pid}/review.jpg` is the four-sided picture the review grid shows.
 version_save, version_list, version_compare y version_restore conservan la paleta y la pintura por proyecto.
 palette_copy reutiliza colores y nombres. result_export admite height_mm para escalar la figura, las variantes y las piezas.
 El control de comparación del estudio usa figure_look con what=compare y permite cambiar la vista.

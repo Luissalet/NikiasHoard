@@ -19,7 +19,7 @@ untouched. Region and patch thresholds and the browser brush size are measured r
   search by name or filter by collection. It skips `Multicolor` folders and shows a photo when a photo folder has one of the same name. With the default suffixes, files named
   `<figure> flat.stl` and `<figure> pivot.stl` are variants. `<figure> base.stl` and other matching pieces appear under
   the main figure when they belong to it.
-- **Import and batch.** Import an STL or a painted 3MF and keep editing its palette and face colours. Select several library figures, review each project and retry failures individually.
+- **Import and batch.** Import an STL or a painted 3MF and keep editing its palette and face colours. Queue a selection or a whole collection, let it run across restarts, review every result on a grid with its four sides, accept it, correct it by hand or repeat it with another instruction, and export the accepted ones together.
 - **Project.** Opening a figure welds its triangles, measures it and cuts it into regions. Nikias stores the project
   separately and reopens it when you choose the same STL again. It accepts up to six million triangles after welding. Search projects by name or collection, and reopen variants directly from the results.
 - **Regions**: a fused figure has no materials, but where two parts meet (a sleeve against an arm, a glove against
@@ -107,7 +107,7 @@ The manifest's `x-knowledge` block tells the family's central memory what this a
 | Library and projects | `status`, `library_scan`, `project_create`, `project_list`, `project_get`, `project_rename`, `project_delete` |
 | References | `source_find`, `source_fetch`, `source_add`, `source_remove`, `source_look` |
 | Colouring | `regions_set`, `color_start`, `job_status`, `job_cancel` |
-| Batches | `batch_start`, `batch_status`, `batch_retry` |
+| Batches | `batch_start`, `batch_list`, `batch_status`, `batch_review`, `batch_retry`, `batch_cancel`, `batch_export`, `batch_delete` |
 | Versions and palettes | `version_list`, `version_save`, `version_compare`, `version_restore`, `palette_copy` |
 | Family | `family_import`, `family_send_export`, `publish_to_memory` |
 | Palette and paint | `palette_set`, `paint`, `paint_undo`, `clean` |

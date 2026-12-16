@@ -85,6 +85,11 @@ def look(request: Request, pid: str, what: str = "color", view: str = "iso", yaw
     return Response(services(request).look(pid, what, view, yaw, pitch, size), media_type="image/png", headers=NO_CACHE)
 
 
+@router.get("/api/projects/{pid}/review.jpg")
+def review_picture(request: Request, pid: str):
+    return Response(services(request).review_picture(pid), media_type="image/jpeg", headers=NO_CACHE)
+
+
 @router.get("/api/projects/{pid}/sources/{sid}.png")
 def source_picture(request: Request, pid: str, sid: str):
     return Response(services(request).source_picture(pid, sid), media_type="image/png", headers={"Cache-Control": "max-age=3600"})

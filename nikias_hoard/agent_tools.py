@@ -67,8 +67,13 @@ class FamilyImportArgs(BaseModel):
 
 
 class BatchStartArgs(BaseModel):
-    figure_ids: list[str] = Field(..., min_length=1, description="Opaque figure IDs from library_scan.")
+    figure_ids: Optional[list[str]] = Field(None, description="Opaque figure IDs from library_scan. Omit to take a whole collection with group or query.")
+    group: str = Field("", max_length=300, description="Every figure of this collection and its subfolders, e.g. Sonic or Pokemon/Regional.")
+    query: str = Field("", max_length=120, description="Every figure whose name or collection contains this text (narrows group when both are given).")
     colors: int = Field(0, ge=0, le=16, description="Shared palette size. Zero uses the setting.")
+    wish: str = Field("", max_length=500, description="An instruction for every figure of the batch, in words.")
+    name: str = Field("", max_length=120)
+    skip_colored: Optional[bool] = Field(None, description="Leave out figures that already have colours (default: yes for a collection, no for a list of ids).")
 
 
 class BatchId(BaseModel):
@@ -76,7 +81,21 @@ class BatchId(BaseModel):
 
 
 class BatchRetryArgs(BatchId):
+    figure_id: str = Field("", description="Omit to queue every failed or stopped figure again.")
+    wish: Optional[str] = Field(None, max_length=500, description='What to do differently this time, in words ("boots in red").')
+    colors: int = Field(0, ge=0, le=16, description="Another palette size for this figure. Zero keeps the batch's.")
+
+
+class BatchReviewArgs(BatchId):
     figure_id: str
+    verdict: Literal["accepted", "rejected", ""] = Field(..., description="accepted figures are the ones batch_export writes. Empty puts it back to review.")
+    note: str = Field("", max_length=500)
+
+
+class BatchExportArgs(BatchId):
+    formats: Optional[list[str]] = Field(None, description="As in result_export. Default: the setting export_formats.")
+    folder: str = Field("", max_length=1000, description="One folder for the batch, with a subfolder per collection (default: a Multicolor folder next to each figure).")
+    again: bool = Field(False, description="Also write the figures this batch already exported.")
 
 
 class JobId(BaseModel):
@@ -329,12 +348,25 @@ TOOLS = [
     Tool("color_start", _d("Colour the figure in the background from its references. Returns a job id for job_status.",
                            "Replaces the current colouring (paint_undo brings it back).", "colorear, pintar con IA, pasar texturas"),
          ColorArgs, ann(draft_safe=True), lambda s, a: s.start_color(a.project_id, a.mode, a.colors, a.wish, a.source_id, a.rounds)),
-    Tool("batch_start", _d("Queue a selection of library figures for colouring and report each project and job."),
-         BatchStartArgs, ann(draft_safe=True), lambda s, a: s.start_batch(a.figure_ids, a.colors), timeout_s=900),
-    Tool("batch_status", _d("Read a colouring batch, with progress and errors for each figure."),
-         BatchId, ann(read_only=True), lambda s, a: s.batch(a.batch_id)),
-    Tool("batch_retry", _d("Retry a failed or cancelled figure without starting the rest of the batch again."),
-         BatchRetryArgs, ann(draft_safe=True), lambda s, a: s.retry_batch_item(a.batch_id, a.figure_id), timeout_s=600),
+    Tool("batch_start", _d("Queue figures for colouring: a list of ids, or a whole collection of the library (group) in one call.",
+                           "The queue is kept on disk and goes on after a restart. Review the results with batch_review and write the accepted ones with batch_export.",
+                           "lote, colección entera, cola"),
+         BatchStartArgs, ann(draft_safe=True), lambda s, a: s.batches.start(a.figure_ids, a.group, a.query, a.colors, a.wish, a.name, a.skip_colored), timeout_s=900),
+    Tool("batch_list", _d("The colouring batches, newest first, with how many figures are waiting, done, to review and accepted."),
+         Empty, ann(read_only=True), lambda s, a: {"batches": s.batches.list()}),
+    Tool("batch_status", _d("Read a colouring batch, with progress, errors, review and export for each figure."),
+         BatchId, ann(read_only=True), lambda s, a: s.batches.read(a.batch_id)),
+    Tool("batch_review", _d("Accept or reject the colouring of one figure of a batch. See it first with figure_look.", synonyms="aceptar, revisar lote"),
+         BatchReviewArgs, ann(draft_safe=True, idempotent=True), lambda s, a: s.batches.review(a.batch_id, a.figure_id, a.verdict, a.note)),
+    Tool("batch_retry", _d("Colour a figure of a batch again, with another instruction if given, or every failed one when no figure is named.",
+                           "The colouring it had is kept as a version of its project."),
+         BatchRetryArgs, ann(draft_safe=True), lambda s, a: s.batches.retry(a.batch_id, a.figure_id, a.wish, a.colors), timeout_s=600),
+    Tool("batch_cancel", _d("Stop a batch: the figures still waiting are left as cancelled and batch_retry can queue them again."),
+         BatchId, ann(draft_safe=True, idempotent=True), lambda s, a: s.batches.cancel(a.batch_id)),
+    Tool("batch_export", _d("Write the files of every accepted figure of a batch in the background.", synonyms="exportar aceptadas"),
+         BatchExportArgs, ann(draft_safe=True), lambda s, a: s.batches.export(a.batch_id, a.formats, a.folder, a.again), timeout_s=900),
+    Tool("batch_delete", _d("Forget a batch. Its projects, colours and exported files stay."), BatchId, ann(destructive=True),
+         lambda s, a: s.batches.delete(a.batch_id)),
     Tool("job_status", _d("State of a job: queued, running (stage and progress), done (with result), cancelled or error."), JobId, ann(read_only=True),
          lambda s, a: s.job(a.job_id)),
     Tool("job_cancel", _d("Cancel a queued or running job; it stops at its next step and the previous colouring stays."), JobId, ann(draft_safe=True),
