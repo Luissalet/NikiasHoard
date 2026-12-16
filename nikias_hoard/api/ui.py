@@ -95,6 +95,11 @@ def source_picture(request: Request, pid: str, sid: str):
     return Response(services(request).source_picture(pid, sid), media_type="image/png", headers={"Cache-Control": "max-age=3600"})
 
 
+@router.get("/api/projects/{pid}/sources/{sid}/projection.png")
+def projection_picture(request: Request, pid: str, sid: str):
+    return Response(services(request).projection_picture(pid, sid), media_type="image/png", headers=NO_CACHE)
+
+
 @router.post("/api/projects/{pid}/sources/upload")
 async def source_upload(request: Request, pid: str, name: str = "referencia"):
     data = await request.body()

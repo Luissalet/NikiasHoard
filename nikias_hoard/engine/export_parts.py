@@ -11,15 +11,15 @@ The solids come from ``solids.split``; they fill the figure exactly and do not o
 
 from __future__ import annotations
 
-import zipfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 from xml.sax.saxutils import quoteattr
 
 import numpy as np
 
-from .export import (BAMBU_APP, BAMBU_NS, CONTENT_TYPES, CORE_NS, PLATE_CENTRE, PRODUCTION_NS, RELS, SLIC3R_NS, _meta, _triangles, _uuid,
-                     _vertices)
+from . import loose_parts
+from .export import (BAMBU_APP, BAMBU_NS, CORE_NS, PLATE_CENTRE, PRINT_COLOUR_NS, PRODUCTION_NS, SLIC3R_NS, _meta, _triangles, _uuid, _vertices,
+                     write_package)
 
 PART_DIALECTS = ("parts", "parts-bambu", "parts-prusa")
 Solid = tuple[int, np.ndarray, np.ndarray]
@@ -33,18 +33,18 @@ def _mesh(P: np.ndarray, F: np.ndarray, offset: int = 0) -> str:
     return "<mesh>\n<vertices>\n" + _vertices(P) + "</vertices>\n<triangles>\n" + _triangles(F + offset, [""] * len(F)) + "</triangles>\n</mesh>\n"
 
 
-def _standard(parts: list[Solid], palette: list[dict[str, Any]], title: str, notes: str) -> dict[str, str]:
-    used = sorted({k for k, _, _ in parts})
+def _standard(parts: list[Solid], palette: list[dict[str, Any]], title: str, notes: str, also: set[int] = frozenset()) -> dict[str, str]:
+    used = sorted({k for k, _, _ in parts} | also)
     slot = {k: i for i, k in enumerate(used)}
     res = '<basematerials id="1">\n' + "".join(
-        f'<base name={quoteattr(_label(palette[k], k))} displaycolor="{palette[k]["hex"].upper()}FF"/>\n' for k in used) + "</basematerials>\n"
+        f'<base name={quoteattr(_label(palette[k], k))} displaycolor="{palette[k]["hex"].upper()}FF" nikias:slot="{k + 1}"/>\n' for k in used) + "</basematerials>\n"
     objs, refs = "", ""
     for n, (k, P, F) in enumerate(parts):
         oid = n + 2
         objs += f'<object id="{oid}" name={quoteattr(title + " " + _label(palette[k], k))} type="model" pid="1" pindex="{slot[k]}">\n{_mesh(P, F)}</object>\n'
         refs += f'<component objectid="{oid}"/>\n'
     top = len(parts) + 2
-    xml = ('<?xml version="1.0" encoding="UTF-8"?>\n' + f'<model unit="millimeter" xml:lang="en-US" xmlns="{CORE_NS}">\n'
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>\n' + f'<model unit="millimeter" xml:lang="en-US" xmlns="{CORE_NS}" xmlns:nikias="{PRINT_COLOUR_NS}">\n'
            + _meta("Title", title) + _meta("Description", "Colours: " + notes) + _meta("Application", "Nikias's Hoard")
            + "<resources>\n" + res + objs + f'<object id="{top}" name={quoteattr(title)} type="model">\n<components>\n{refs}</components>\n</object>\n</resources>\n'
            + f'<build>\n<item objectid="{top}" printable="1"/>\n</build>\n</model>\n')
@@ -105,9 +105,10 @@ def _bambu(parts: list[Solid], palette: list[dict[str, Any]], title: str, notes:
     return {"3D/3dmodel.model": main, "3D/Objects/object_1.model": part, "3D/_rels/3dmodel.model.rels": rels, "Metadata/model_settings.config": settings}
 
 
-def write_parts_3mf(path: Path, solids: list[Solid], palette: list[dict[str, Any]], name: str, dialect: str = "parts") -> Path:
+def write_parts_3mf(path: Path, solids: list[Solid], palette: list[dict[str, Any]], name: str, dialect: str = "parts",
+                    pieces: Sequence[loose_parts.Piece] = ()) -> Path:
     """``solids``: ``(palette index, P, F)`` per colour in the figure's own coordinates. They are moved together, centred and
-    standing on z = 0."""
+    standing on z = 0. ``pieces`` are loose parts put beside the figure."""
     if dialect not in PART_DIALECTS:
         raise ValueError(f"unknown 3MF dialect: {dialect}")
     if not solids:
@@ -119,15 +120,13 @@ def write_parts_3mf(path: Path, solids: list[Solid], palette: list[dict[str, Any
     parts = [(k, P - move, F) for k, P, F in solids]
     notes = "; ".join(f"{k + 1} = {_label(c, k)} {c.get('hex', '')}".strip() for k, c in enumerate(palette))
     if dialect == "parts":
-        files = _standard(parts, palette, title, notes)
+        files = _standard(parts, palette, title, notes, {piece.color for piece in pieces})
     elif dialect == "parts-prusa":
         files = _prusa(parts, palette, title, notes)
     else:
         files = _bambu(parts, palette, title, notes, float(hi[2] - lo[2]))
+    corners = np.array([lo - move, hi - move])
+    files = loose_parts.add(files, list(pieces), loose_parts.arrange(corners, list(pieces)), dialect)
     path = Path(path)
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        z.writestr("[Content_Types].xml", CONTENT_TYPES)
-        z.writestr("_rels/.rels", RELS)
-        for member, text in files.items():
-            z.writestr(member, text)
+    write_package(path, files)
     return path

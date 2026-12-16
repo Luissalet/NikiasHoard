@@ -820,6 +820,7 @@ async function refreshProject(faces = 'labels') {
 }
 
 function refreshButtons() {
+  brushLabel();
   const p = state.project, busy = !!state.job;
   const model = state.status && state.status.model && state.status.model.available;
   $('btn-color').disabled = !p || busy || !p.sources.length;
@@ -876,7 +877,7 @@ async function loadVersions() {
           const result = await call('version_compare', args);
           if (state.project?.id !== pid) return;
           const changed = nf.format(result.changed_faces);
-          status.textContent = version.name + ' · ' + tr(changed + ' caras con otra asignación', changed + ' faces assigned differently')
+          status.textContent = version.name + ' · ' + tr(`coincide el ${nf.format(Math.round(result.match * 1000) / 10)} % de la superficie · ${changed} caras con otra asignación`, `${nf.format(Math.round(result.match * 1000) / 10)}% of the surface agrees · ${changed} faces assigned differently`)
             + (result.palette_changed ? tr(' · Paleta distinta', ' · Different palette') : '');
         } catch (err) { fail(err); }
       };
@@ -890,7 +891,10 @@ async function loadVersions() {
       };
       return el('div', { class: 'batch-item' }, el('span', {}, version.name), el('small', {}, fmtDate(version.created)),
         el('button', { type: 'button', class: 'btn small', onclick: compare }, tr('Comparar', 'Compare')),
-        el('button', { type: 'button', class: 'btn small', onclick: restore }, tr('Restaurar', 'Restore')));
+        el('button', { type: 'button', class: 'btn small', onclick: restore }, tr('Restaurar', 'Restore')),
+        el('button', { type: 'button', class: 'btn small', title: tr('Usar esta versión, coloreada a mano, para medir el coloreado por IA', 'Use this version, coloured by hand, to measure the AI colouring'), onclick: async () => {
+          try { const b = await call('bench_set', args); toast(tr(`El banco tiene ${b.figures.length} figuras.`, `The bench has ${b.figures.length} figures.`), 'ok'); } catch (err) { fail(err); }
+        } }, tr('Al banco', 'To the bench')));
     }));
   } catch (err) { fail(err); }
 }
@@ -961,6 +965,38 @@ function drawRefs() {
     el('button', { class: 'x', type: 'button', title: 'Quitar esta referencia', onclick: () => removeRef(s) }, '×'))));
 }
 
+// Lay the picture over the figure: look for the view first, show the outline on the picture, then paint.
+function projectionBox(pid, s, close) {
+  const side = el('select', { class: 'input' }, [['', tr('Buscarla', 'Find it')], ['0', tr('De frente', 'Front')], ['45', tr('Tres cuartos, izquierda', 'Three quarters, left')], ['-45', tr('Tres cuartos, derecha', 'Three quarters, right')],
+    ['90', tr('Izquierda', 'Left')], ['-90', tr('Derecha', 'Right')], ['180', tr('Por detrás', 'Back')]].map(([v, t]) => el('option', { value: v }, t)));
+  const seen = el('div', { class: 'projection-result', role: 'status' });
+  const args = () => ({ project_id: pid, source_id: s.id, yaw: side.value === '' ? null : Number(side.value) });
+  const paint = async (button, force) => {
+    button.disabled = true;
+    try {
+      const out = await call('source_project', { ...args(), force });
+      close();
+      if (state.project?.id === pid) { await refreshProject('labels'); setWhat('color'); }
+      toast(tr(`La imagen ha dado color al ${Math.round(out.seen_share * 100)} % de la figura.`, `The picture coloured ${Math.round(out.seen_share * 100)}% of the figure.`)
+        + (out.colors_missing_share > 0.1 ? tr(' Tiene colores que no están en la paleta: deshaz, usa antes los colores de la imagen y repite.', ' It has colours the palette lacks: undo, use the image colours first and repeat.') : ''), 'ok', 9000);
+    } catch (err) { fail(err); button.disabled = false; }
+  };
+  const look = el('button', { type: 'button', class: 'btn', onclick: async () => {
+    look.disabled = true;
+    seen.replaceChildren(el('p', { text: tr('Buscando la vista de la figura que tiene esa silueta…', 'Looking for the view of the figure with that outline…') }));
+    try {
+      const out = await call('source_project', { ...args(), preview: true });
+      const share = Math.round(out.camera.agreement * 100);
+      seen.replaceChildren(el('img', { alt: tr('La silueta de la figura sobre la imagen', 'The outline of the figure over the picture'), src: `/api/projects/${pid}/sources/${s.id}/projection.png?v=${Date.now()}` }),
+        el('p', { text: out.good ? tr(`Las siluetas coinciden al ${share} %. Se pintará lo que se ve desde ese lado; el resto se queda como está.`, `The outlines agree at ${share}%. What is seen from that side will be painted and the rest stays as it is.`)
+          : tr(`Las siluetas solo coinciden al ${share} %: la imagen está en otra pose o encuadre y el color caería fuera de sitio.`, `The outlines agree at only ${share}%: the picture is in another pose or framing and its colours would land in the wrong place.`) }),
+        el('button', { type: 'button', class: `btn${out.good ? ' primary' : ''}`, onclick: (ev) => paint(ev.currentTarget, !out.good) }, out.good ? tr('Pintar la figura', 'Paint the figure') : tr('Pintar de todos modos', 'Paint anyway')));
+    } catch (err) { seen.replaceChildren(); fail(err); } finally { look.disabled = false; }
+  } }, tr('Encajar con la figura', 'Fit to the figure'));
+  return el('section', { class: 'projection' }, el('h3', { text: tr('Proyectar sobre la figura', 'Project onto the figure') }),
+    el('div', { class: 'row' }, el('label', { class: 'field' }, tr('Vista de la imagen', 'Side of the picture'), side), look), seen);
+}
+
 function showRef(s, arrival = false) {
   const pid = state.project.id;
   setRoute(pid, '/reference/' + s.id);
@@ -985,9 +1021,10 @@ function showRef(s, arrival = false) {
         button.disabled = false;
       }
     } }, tr('Usar colores de la imagen', 'Use image colours'))) : null;
+  const projection = s.kind === 'image' ? projectionBox(pid, s, () => current?.close()) : null;
   let current;
   modal({ title: s.name, wide: true, body: [el('img', { class: 'sheet', src: '/api/projects/' + pid + '/sources/' + s.id + '.png', alt: s.name }),
-    imagePalette, note, s.origin?.uri ? el('hoard-links', {}, s.origin.uri) : (s.path ? el('small', { text: s.path }) : null)],
+    imagePalette, projection, note, s.origin?.uri ? el('hoard-links', {}, s.origin.uri) : (s.path ? el('small', { text: s.path }) : null)],
     onOpen: (dialog) => {
       current = referenceDialog = dialog;
       if (arrival) markArrival(dialog, s.name);
@@ -1088,19 +1125,32 @@ async function startColor(mode) {
   try { watchJob(await call('color_start', { project_id: p.id, mode, colors: Number(count.value) || 0, wish: wish.value.trim() })); } catch (err) { fail(err); }
 }
 
+function solidReport(c) {
+  if (c.error) return el('p', { text: tr(`${c.name}: no se pudieron escribir los sólidos (${c.error})`, `${c.name}: the solids could not be written (${c.error})`) });
+  return el('details', { open: c.solids.some((x) => !x.closed) }, el('summary', { text: `${c.name} · ${tr('sólidos por color', 'solids per colour')} · ${nf.format(c.volume_mm3)} mm³` }),
+    el('table', { class: 'solids' }, el('thead', {}, el('tr', {}, [tr('Color', 'Colour'), tr('Cerrado', 'Closed'), 'mm³', tr('Grosor (mm)', 'Thickness (mm)'), tr(`Bajo ${nf.format(c.min_thickness_mm)} mm`, `Under ${nf.format(c.min_thickness_mm)} mm`)].map((t) => el('th', { scope: 'col' }, t)))),
+      el('tbody', {}, c.solids.map((x) => el('tr', {}, el('th', { scope: 'row' }, x.color === c.core ? tr(`${x.color} (interior)`, `${x.color} (inside)`) : String(x.color)), el('td', {}, x.closed ? tr('sí', 'yes') : 'no'), el('td', {}, nf.format(x.volume_mm3)),
+        el('td', {}, x.thickness_mm ? nf.format(x.thickness_mm.typical) : '—'), el('td', {}, x.thin_share === undefined ? '—' : `${nf.format(Math.round(x.thin_share * 1000) / 10)} %`))))),
+    el('p', { class: 'hint', text: tr(`Entre todos llenan la figura con un error de volumen del ${nf.format(c.volume_error * 100)} %.`, `Together they fill the figure with a volume error of ${nf.format(c.volume_error * 100)}%.`) }));
+}
+
 async function exportDialog() {
   const p = state.project, s = state.settings || (state.settings = await call('settings_get'));
   const slicingLabel = lang === 'en' ? 'Painted 3MF for slicing with external presets' : '3MF pintado para laminar con perfiles externos';
   const kinds = [['bambu', '3MF pintado para Bambu Studio / OrcaSlicer'], ['orca', slicingLabel], ['prusa', '3MF pintado para PrusaSlicer'], ['color', tr('3MF de color estándar', 'Standard colour 3MF')], ['obj', tr('OBJ con un material por color', 'OBJ with one material per colour')], ['stl', tr('Un STL por color (superficies, para guías de pintura)', 'One STL per colour (surfaces, for painting guides)')],
     ['parts-bambu', '3MF con un sólido cerrado por color, como piezas de un objeto de Bambu Studio / OrcaSlicer'], ['parts-prusa', '3MF con un sólido cerrado por color, como volúmenes de un objeto de PrusaSlicer'],
-    ['parts', tr('3MF estándar con un sólido cerrado por color', 'Standard 3MF with one closed solid per colour')]];
+    ['parts', tr('3MF estándar con un sólido cerrado por color', 'Standard 3MF with one closed solid per colour')],
+    ['parts-stl', tr('Un STL cerrado por color, para imprimir por piezas y montar', 'One closed STL per colour, to print by pieces and assemble')]];
   const boxes = kinds.map(([k, label]) => el('label', { class: 'check' }, el('input', { type: 'checkbox', value: k, checked: s.export_formats.includes(k) }), el('span', { text: label })));
   const variants = el('input', { type: 'checkbox', checked: true });
   const repair = el('input', { type: 'checkbox', checked: s.repair !== false });
   const split = el('input', { type: 'checkbox' });
   const depth = el('input', { type: 'number', class: 'input', min: '0.2', max: '20', step: '0.1', value: String(s.skin_depth || 2) });
   const dimensions = p.mesh.size_mm;
-  const height = el('input', { type: 'number', class: 'input', step: 'any', placeholder: String(dimensions[2]) });
+  const height = el('input', { type: 'number', class: 'input', step: 'any', placeholder: String(dimensions[2]), value: String(p.print_setup.height_mm || '') });
+  const smooth = el('select', { class: 'input' }, [['', tr('Automático: en mallas gruesas', 'Automatic: on coarse meshes')], ['yes', tr('Siempre', 'Always')], ['no', tr('Nunca: seguir los triángulos', 'Never: follow the triangles')]].map(([v, t]) => el('option', { value: v }, t)));
+  const loose = p.print_setup.parts.map((part) => ({ part, pick: el('select', { class: 'input' }, el('option', { value: '' }, tr('No incluir', 'Leave out')),
+    ...p.palette.map((c, k) => el('option', { value: String(k), selected: part.color === k }, `${k + 1} · ${c.name || c.hex}`))) }));
   const sizePreview = el('p', { class: 'hint', role: 'status' });
   const showDimensions = () => {
     const factor = Number(height.value) > 0 && dimensions[2] ? Number(height.value) / dimensions[2] : 1;
@@ -1117,7 +1167,9 @@ async function exportDialog() {
   } });
   const names = p.source.variants.map((v) => v.name).join(', ');
   const r = await modal({ title: tr('Exportar', 'Export'), body: [
-    el('label', { class: 'field' }, el('span', { text: tr('Altura de impresión (mm)', 'Print height (mm)') }), height), sizePreview, ...boxes,
+    el('label', { class: 'field' }, el('span', { text: tr('Altura de impresión (mm)', 'Print height (mm)') }), height), sizePreview,
+    ...(loose.length ? [el('h3', { text: tr('Piezas sueltas en el mismo archivo', 'Loose pieces in the same file') }), ...loose.map(({ part, pick }) => el('label', { class: 'field' }, el('span', { text: part.name }), pick))] : []),
+    el('label', { class: 'field' }, el('span', { text: tr('Alisar los bordes entre colores', 'Smooth the colour borders') }), smooth), ...boxes,
     el('label', { class: 'check' }, repair, el('span', { text: tr('Reparar la superficie antes de escribir los sólidos por color (cerrar agujeros, girar normales, quitar motas)', 'Repair the surface before writing colour solids (close holes, orient faces, remove specks)') })),
     el('label', { class: 'check' }, split, el('span', { text: tr('Escribir también cada pieza suelta de la figura como STL', 'Also write each loose part as STL') })),
     el('label', { class: 'field' }, el('span', { text: tr('Profundidad del color en los sólidos (% del tamaño de la figura)', 'Colour depth in solids (% of figure size)') }), depth), check, report,
@@ -1131,14 +1183,16 @@ async function exportDialog() {
   if (!r) return;
   $('loading').hidden = false; $('loading').textContent = tr('Escribiendo los archivos…', 'Writing files…');
   try {
+    await call('print_setup', { project_id: p.id, height_mm: Number(height.value) || 0, parts: loose.map(({ part, pick }) => ({ part: part.path, color: pick.value === '' ? null : Number(pick.value) })) });
     const out = await call('result_export', { project_id: p.id, formats: boxes.map((b) => b.querySelector('input')).filter((i) => i.checked).map((i) => i.value), variants: variants.checked,
-      repair: repair.checked, split: split.checked, skin_depth: Number(depth.value) || null, height_mm: Number(height.value) || null });
+      repair: repair.checked, split: split.checked, skin_depth: Number(depth.value) || null, height_mm: Number(height.value) || null, smooth_borders: smooth.value ? smooth.value === 'yes' : null });
     $('loading').hidden = true;
     const review = out.material_checks?.some(c => !c.verified);
     await modal({ title: review ? tr('Revisa los materiales', 'Check the materials') : tr('Exportado', 'Exported'),
       body: [materialReport(out.material_checks), el('p', { text: out.folder }), el('div', { class: 'files', text: out.files.map((f) => f.split(/[\\/]/).pop()).join('\n') }),
       out.note && !out.material_checks?.length ? el('p', { text: out.note }) : null, out.pieces.length ? el('p', { text: `Piezas sueltas: ${out.pieces.join(', ')}` }) : null,
-      ...out.printability.map((c) => el('p', { text: c.error ? `${c.name}: no se pudieron escribir los sólidos (${c.error})` : `${c.name}: ${c.solids.map((x) => `color ${x.color} ${x.closed ? 'cerrado' : 'abierto'}`).join(', ')}` })), out.variants_failed.length ? el('p', { text: `No se pudieron leer: ${out.variants_failed.map((v) => v.name).join(', ')}` }) : null] });
+      ...out.borders.map((c) => el('p', { text: tr(`${c.name}: bordes alisados en ${nf.format(c.cut_faces)} triángulos.`, `${c.name}: borders smoothed on ${nf.format(c.cut_faces)} triangles.`) })),
+      ...out.printability.map((c) => solidReport(c)), out.variants_failed.length ? el('p', { text: `No se pudieron leer: ${out.variants_failed.map((v) => v.name).join(', ')}` }) : null] });
     await refreshProject(null);
   } catch (err) { fail(err); } finally { $('loading').hidden = true; }
 }
@@ -1268,6 +1322,21 @@ const SPARE = ['#f5f5f5', '#161616', '#c12e1f', '#f4ee2a', '#1f5fc4', '#00ae42',
 function figureSize() { const m = state.project && state.project.mesh; return m ? Math.hypot(...m.size_mm) : 1; }
 
 // ------------------------------------------------------------------ settings
+// The figures coloured by hand and how well each run of the vision model did on them.
+async function openBench() {
+  const b = await call('bench_list');
+  const rows = b.runs.map((r) => el('tr', {}, el('th', { scope: 'row' }, r.name), el('td', {}, fmtDate(r.when)), el('td', {}, `${r.measured} / ${r.figures}`), el('td', {}, r.match === null ? '—' : `${nf.format(Math.round(r.match * 1000) / 10)} %`)));
+  const name = el('input', { type: 'text', class: 'input', maxlength: '120', placeholder: tr('Nombre de la evaluación', 'Name of the run') });
+  const r = await modal({ title: tr('Banco de coloreado', 'Colouring bench'), body: [
+    el('p', { text: b.figures.length ? tr(`Figuras coloreadas a mano: ${b.figures.map((f) => f.name).join(', ')}.`, `Figures coloured by hand: ${b.figures.map((f) => f.name).join(', ')}.`)
+      : tr('Guarda una versión coloreada a mano y pulsa «Al banco» en ella.', 'Save a version coloured by hand and press “To the bench” on it.') }),
+    rows.length ? el('table', { class: 'solids' }, el('thead', {}, el('tr', {}, [tr('Evaluación', 'Run'), tr('Fecha', 'Date'), tr('Figuras', 'Figures'), tr('Superficie acertada', 'Surface right')].map((t) => el('th', { scope: 'col' }, t)))), el('tbody', {}, rows)) : null,
+    b.figures.length ? el('label', { class: 'field' }, el('span', { text: tr('Evaluar ahora: el modelo colorea una copia de cada figura', 'Measure now: the model colours a copy of each figure') }), name) : null],
+  buttons: [{ label: tr('Cerrar', 'Close'), value: null }, ...(b.figures.length ? [{ label: tr('Evaluar', 'Measure'), value: 'ok', kind: 'primary' }] : [])] });
+  if (!r) return;
+  try { await call('bench_run', { name: name.value.trim() }); toast(tr('Evaluación en cola.', 'Run queued.'), 'ok'); loadProjects(); } catch (err) { fail(err); }
+}
+
 async function openSettings() {
   const s = state.settings = await call('settings_get');
   const area = (value, rows = 2) => el('textarea', { class: 'input', rows: String(rows) }, value.join('\n'));
@@ -1486,7 +1555,11 @@ $('view-original').addEventListener('click', async (event) => {
   }
 });
 document.querySelectorAll('#tool-seg button').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
-$('brush-size').addEventListener('input', (ev) => { $('brush-mm').textContent = `${Number(ev.target.value).toFixed(1)} %`; });
+function brushLabel() {
+  const share = Number($('brush-size').value), setup = state.project?.print_setup;
+  $('brush-mm').textContent = `${share.toFixed(1)} %${setup?.height_mm ? ` · ${nf.format(Number((share / 100 * setup.diagonal_mm).toFixed(1)))} mm` : ''}`;
+}
+$('brush-size').addEventListener('input', brushLabel);
 $('btn-undo').addEventListener('click', async () => { try { await call('paint_undo', { project_id: state.project.id }); await refreshProject('labels'); } catch (err) { fail(err); } });
 $('btn-color').addEventListener('click', () => startColor('auto'));
 $('btn-color-ai').addEventListener('click', () => startColor('ai'));
@@ -1517,6 +1590,7 @@ $('btn-compare').addEventListener('click', () => {
 });
 $('btn-export').addEventListener('click', exportDialog);
 $('btn-settings').addEventListener('click', () => openSettings().catch(fail));
+$('btn-bench').addEventListener('click', () => openBench().catch(fail));
 $('btn-skills').addEventListener('click', () => window.open('/api/agent/skills/page', '_blank', 'noopener'));
 $('job-cancel').addEventListener('click', async () => { if (state.job) { try { await call('job_cancel', { job_id: state.job }); } catch (err) { fail(err); } } });
 $('pal-copy').addEventListener('click', async () => {

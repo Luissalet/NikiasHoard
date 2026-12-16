@@ -10,7 +10,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from . import family_actions, mesh_delivery, variant_handoffs
+from . import bench, family_actions, mesh_delivery, print_setup, variant_handoffs
 from .config import DEFAULT_SETTINGS
 from .engine.render import VIEWS
 from .hoard_link.agentkit import Empty, Tool, ann
@@ -149,6 +149,15 @@ class ImagePaletteArgs(SourceId):
     count: int = Field(0, ge=0, le=16, description="Number of colours. Zero uses the project setting.")
 
 
+class ProjectionArgs(SourceId):
+    preview: bool = Field(False, description="Only look for the view and say how well the outlines agree; nothing is painted.")
+    yaw: Optional[float] = Field(None, ge=-360, le=360, description="Side the picture was taken from in degrees (0 = front, 90 = left), when the figure looks alike from several.")
+    pitch: Optional[float] = Field(None, ge=-89, le=89)
+    colors: int = Field(0, ge=0, le=16, description="Palette size when the project has none yet. Zero uses the setting.")
+    only_unset: bool = Field(False, description="Only paint faces nobody has coloured yet.")
+    force: bool = Field(False, description="Paint even when the outlines do not agree (another pose).")
+
+
 class FindArgs(ProjectId):
     query: str = Field("", max_length=120, description="Text to look for instead of the figure's name.")
     limit: int = Field(40, ge=1, le=200)
@@ -185,6 +194,21 @@ class VersionArgs(ProjectId):
     version_id: str
 
 
+class BenchSetArgs(ProjectId):
+    version_id: str = Field("", description="Saved version that is the truth of this figure, coloured by hand.")
+    remove: bool = Field(False, description="Take the figure out of the bench.")
+
+
+class BenchRunArgs(BaseModel):
+    name: str = Field("", max_length=120)
+    wish: str = Field("", max_length=500)
+    rounds: int = Field(-1, ge=-1, le=6)
+
+
+class BenchResultArgs(BaseModel):
+    run_id: str
+
+
 class PaletteColor(BaseModel):
     hex: Optional[str] = Field(None, max_length=9, description="#rrggbb")
     name: Optional[str] = Field(None, max_length=40)
@@ -200,7 +224,8 @@ class PaletteArgs(ProjectId):
 
 class Brush(BaseModel):
     points: list[list[float]] = Field(..., min_length=1, max_length=400, description="Spots on the surface, [x, y, z] in the figure's units.")
-    radius_mm: float = Field(1.0, gt=0, le=200)
+    radius_mm: float = Field(1.0, gt=0, le=200, description="In the units of the figure's file, or of the printed figure with at_print_size.")
+    at_print_size: bool = Field(False, description="radius_mm is in millimetres of the printed figure (its print height).")
     normals: Optional[list[list[float]]] = Field(None, max_length=400, description="Surface direction at each spot, so the back of a thin part is not painted.")
 
 
@@ -216,11 +241,22 @@ class PaintArgs(ProjectId):
 class CleanArgs(ProjectId):
     min_patch: Optional[float] = Field(None, ge=0, le=20, description="Patches narrower than this share of the figure's size (% of its diagonal) join their surroundings (default: the setting; 0 keeps everything).")
     smooth: Optional[int] = Field(None, ge=0, le=12, description="Passes that straighten colour borders.")
+    min_detail_mm: Optional[float] = Field(None, ge=0, le=100, description="Instead of min_patch: the narrowest patch kept, in millimetres of the printed figure.")
+
+
+class LoosePart(BaseModel):
+    part: str = Field(..., min_length=1, max_length=1000, description="Name of one of the figure's loose pieces (project_get print_setup.parts) or the path of another STL.")
+    color: Optional[int] = Field(None, ge=0, le=15, description="Palette index it is printed in. Null leaves it out of the files.")
+
+
+class PrintSetupArgs(ProjectId):
+    height_mm: Optional[float] = Field(None, ge=0, le=5000, allow_inf_nan=False, description="Height this figure is printed at. Zero goes back to the setting print_height_mm.")
+    parts: Optional[list[LoosePart]] = Field(None, max_length=40, description="Loose pieces that go in the same 3MF as objects of one colour. Pieces not named stay as they were.")
 
 
 class LookArgs(ProjectId):
-    what: Literal["color", "regions", "clay", "model", "compare", "sources", "original"] = Field(
-        "color", description="color: the palette colours. regions: numbered regions. clay: the bare sculpt. "
+    what: Literal["color", "print", "regions", "clay", "model", "compare", "sources", "original"] = Field(
+        "color", description="color: the palette colours. print: the surface as it is exported, with smooth colour borders. regions: numbered regions. clay: the bare sculpt. "
         "model: the colours as they came from the textured model, before reducing. compare: original next to current colour. original: the saved origin of a variant or received mesh. sources: reference pictures.")
     view: str = Field("iso", description="One of: " + ", ".join(VIEWS))
     views: Optional[list[str]] = Field(None, max_length=6, description="Several views in one picture (e.g. front, left, back, right).")
@@ -232,12 +268,12 @@ class LookArgs(ProjectId):
 
 
 class ExportArgs(ProjectId):
-    formats: Optional[list[Literal["bambu", "orca", "prusa", "color", "obj", "stl", "parts", "parts-bambu", "parts-prusa"]]] = Field(
+    formats: Optional[list[Literal["bambu", "orca", "prusa", "color", "obj", "stl", "parts", "parts-bambu", "parts-prusa", "parts-stl"]]] = Field(
         None, description="bambu: painted project 3MF. orca: painted 3MF for Hub slicing with external presets. "
         "prusa: painted 3MF for PrusaSlicer. color: standard-colour 3MF. obj: OBJ + MTL. "
         "stl: one STL per colour (open surfaces, for painting guides). parts: multicolour 3MF with one closed solid per colour as its own mesh object "
         "(standard 3MF). parts-bambu / parts-prusa: the same solids as the parts of one object in Bambu Studio / OrcaSlicer or PrusaSlicer, each with the "
-        "filament of its colour. Default: the setting export_formats.")
+        "filament of its colour. parts-stl: each of those solids as its own closed STL, in place, to print by pieces and assemble. Default: the setting export_formats.")
     folder: str = Field("", max_length=1000, description="Where to write (default: a Multicolor folder next to the figure).")
     variants: bool = Field(True, description="Also write the figure's variants (flat, pivot) with the same colours.")
     repair: Optional[bool] = Field(None, description="Before writing the parts files, drop repeated and empty faces and dust, make every piece face outwards "
@@ -246,7 +282,9 @@ class ExportArgs(ProjectId):
     skin_depth: Optional[float] = Field(None, ge=0.2, le=20, description="How deep each colour goes in the parts files, in % of the figure's size "
                                         "(default: the setting skin_depth, 2); thinner wherever the figure is thin.")
 
-    height_mm: Optional[float] = Field(None, gt=0, allow_inf_nan=False, description="Optional export height in millimetres. Scales every printed piece proportionally.")
+    height_mm: Optional[float] = Field(None, gt=0, allow_inf_nan=False, description="Export height in millimetres for this time (default: the project's print height, then the setting). Scales every printed piece proportionally.")
+    smooth_borders: Optional[bool] = Field(None, description="Cut the triangles on the colour borders so the line runs smooth; the surface does not move "
+                                           "(default: the setting borders, which does it on coarse meshes).")
 
 
 class PrintCheckArgs(ProjectId):
@@ -377,6 +415,11 @@ TOOLS = [
                                     a.count, a.merge, a.base)),
     Tool("palette_from_image", _d("Extract a palette from a project reference and remap painted faces to the nearest new colour."),
          ImagePaletteArgs, ann(draft_safe=True), lambda s, a: s.palette_from_image(a.project_id, a.source_id, a.count)),
+    Tool("source_project", _d("Project a reference picture onto the figure: finds the view whose outline matches the character's and paints the faces seen from there.",
+                              "Brings drawings no fold marks (spots, logos, eyes). Needs the same pose: camera.agreement says how well the outlines agree (good from 0.86). "
+                              "Faces out of sight keep their colour. paint_undo takes it back.", "proyectar imagen, silueta, cámara"),
+         ProjectionArgs, ann(draft_safe=True), lambda s, a: s.project_source(a.project_id, a.source_id, preview=a.preview, yaw=a.yaw, pitch=a.pitch, colors=a.colors,
+                                                                             only_unset=a.only_unset, force=a.force), timeout_s=600),
     Tool("palette_copy", _d("Copy a named palette from another project and remap painted faces by nearest colour or matching slot."),
          PaletteCopyArgs, ann(draft_safe=True), lambda s, a: s.copy_palette(a.project_id, a.source_project_id, a.match)),
     Tool("version_list", _d("List the saved colouring versions of a project."), ProjectId, ann(read_only=True),
@@ -385,19 +428,31 @@ TOOLS = [
          ann(draft_safe=True), lambda s, a: s.save_version(a.project_id, a.name)),
     Tool("version_compare", _d("Compare a saved version with the current face colours and palette."), VersionArgs,
          ann(read_only=True), lambda s, a: s.compare_version(a.project_id, a.version_id)),
+    Tool("bench_list", _d("The figures coloured by hand that the colouring is measured against, and the runs with their score."), Empty, ann(read_only=True),
+         lambda s, a: bench.listing(s)),
+    Tool("bench_set", _d("Use a saved version of a project as the truth of that figure in the bench, or take it out."), BenchSetArgs,
+         ann(draft_safe=True, idempotent=True), lambda s, a: bench.keep(s, a.project_id, a.version_id, a.remove)),
+    Tool("bench_run", _d("Colour a copy of every figure of the bench with the vision model in the background, to measure it.", synonyms="evaluar coloreado"), BenchRunArgs,
+         ann(draft_safe=True), lambda s, a: bench.run(s, a.name, a.wish, a.rounds), timeout_s=900),
+    Tool("bench_result", _d("The share of the surface that came out in the right colour, per figure and per colour."), BenchResultArgs, ann(read_only=True),
+         lambda s, a: bench.result(s, a.run_id)),
     Tool("version_restore", _d("Restore the face colours and palette from a saved version."), VersionArgs,
          ann(draft_safe=True), lambda s, a: s.restore_version(a.project_id, a.version_id)),
     Tool("paint", _d("Paint with a palette colour: whole regions, the patch around some faces, brush spots, or everything.", synonyms="pintar, rellenar, pincel"),
          PaintArgs, ann(draft_safe=True), lambda s, a: s.paint(a.project_id, a.color, a.regions, a.faces, a.brush.model_dump() if a.brush else None,
                                                                 a.everything, a.only_unset)),
-    Tool("paint_undo", _d("Take back the last change to the colouring (up to 20)."), ProjectId, ann(draft_safe=True), lambda s, a: s.undo(a.project_id)),
+    Tool("paint_undo", _d("Take back the last change to the colouring and its palette (up to 20 steps, also after a restart)."), ProjectId, ann(draft_safe=True), lambda s, a: s.undo(a.project_id)),
     Tool("clean", _d("Straighten colour borders and absorb patches too small to print.", synonyms="limpiar islas, suavizar bordes"), CleanArgs,
-         ann(draft_safe=True), lambda s, a: s.clean(a.project_id, a.min_patch, a.smooth), timeout_s=300),
+         ann(draft_safe=True), lambda s, a: s.clean(a.project_id, a.min_patch, a.smooth, a.min_detail_mm), timeout_s=300),
     Tool("figure_look", _d("See the figure: clay, numbered regions, colours, or clay next to colour; any view or a close-up.",
                            synonyms="ver figura, render, comparar"), LookArgs, ann(read_only=True), _look, timeout_s=300, capped=False),
     Tool("result_export", _d("Write painted 3MF, standard-colour 3MF, OBJ, solid colour parts and the palette. Check material_checks for face and solid assignments read back from each 3MF. Use formats=['orca'] for Hub slicing with filament presets in palette order.",
                              synonyms="exportar, 3MF, multicolor, guardar"), ExportArgs, ann(draft_safe=True),
-         lambda s, a: s.export(a.project_id, a.formats, a.folder, a.variants, a.repair, a.split, a.skin_depth, a.height_mm), timeout_s=900, capped=False),
+         lambda s, a: s.export(a.project_id, a.formats, a.folder, a.variants, a.repair, a.split, a.skin_depth, a.height_mm, a.smooth_borders), timeout_s=900, capped=False),
+    Tool("print_setup", _d("Set the height a figure is printed at and which loose pieces (base, glasses) go in its 3MF, each in a palette colour.",
+                           "With a print height, min_detail_mm and brushes at_print_size work in millimetres of the printed figure.", "altura de impresión, peana, piezas sueltas"),
+         PrintSetupArgs, ann(draft_safe=True, idempotent=True),
+         lambda s, a: print_setup.set_up(s, a.project_id, a.height_mm, [p.model_dump() for p in a.parts] if a.parts is not None else None)),
     Tool("print_check", _d("Is the figure printable as it is: open edges, edges shared by more than two faces, faces turned the wrong way, shells pointing inwards, "
                            "repeated and empty faces, dust, and the loose pieces with which of them would hang in the air. With repair, also what the automatic "
                            "repair leaves.", synonyms="imprimible, estanco, normales, piezas flotantes, reparar malla"), PrintCheckArgs, ann(read_only=True),

@@ -24,15 +24,16 @@ from typing import Any, Optional
 import numpy as np
 from scipy.spatial import cKDTree
 
-from . import __version__, director, family_related
+from . import __version__, bench, director, family_related, print_setup
 from .batches import Batches
 from .config import FORMATS, Config, Settings
 from .engine import material_check
-from .engine import blender, export, export_parts, labels as lab, mesh as meshes, modelio, palette as pal, printable, regions as reg, render, solids, source, threemf_read
+from .engine import blender, export, export_parts, labels as lab, mesh as meshes, modelio, palette as pal, printable, projection, regions as reg, render, solids, source, threemf_read
 from .errors import NikiasError
 from .hoard_link.tokens import read_or_create_token
 from .llm import ModelClient
 from .store import Store
+from .undo import UndoStack
 
 log = logging.getLogger("nikias")
 
@@ -58,7 +59,7 @@ class Figure:
     regions: np.ndarray                       # (m,) int32
     labels: np.ndarray                        # (m,) uint8 palette index, UNSET where nobody coloured yet
     rgb: Optional[np.ndarray] = None          # (m, 3) uint8: colours brought from a textured model, before reducing
-    undo: deque = field(default_factory=lambda: deque(maxlen=20))
+    undo: UndoStack = field(default_factory=UndoStack)
 
 
 def _name_of(c: dict[str, Any]) -> str:
@@ -233,12 +234,18 @@ class Services:
         regions = np.load(d / "regions.npy") if (d / "regions.npy").is_file() else np.zeros(m, np.int32)
         labels = np.load(d / "labels.npy") if (d / "labels.npy").is_file() else np.full(m, UNSET, np.uint8)
         rgb = np.load(d / "rgb.npy") if (d / "rgb.npy").is_file() else None
-        fig = Figure(mesh, regions.astype(np.int32), labels.astype(np.uint8), rgb)
+        fig = Figure(mesh, regions.astype(np.int32), labels.astype(np.uint8), rgb, self._undo_stack(pid))
         with self._lock:
             self._figures[pid] = fig
             while len(self._figures) > 2:
                 self._figures.popitem(last=False)
         return fig
+
+    def _undo_stack(self, pid: str) -> UndoStack:
+        def now() -> tuple[list[dict[str, Any]], str]:
+            project = self.store.get(pid)
+            return project["palette"], project.get("method", "")
+        return UndoStack(self.store.dir(pid) / "undo", now)
 
     def _save_labels(self, pid: str, fig: Figure) -> None:
         np.save(self.store.dir(pid) / "labels.npy", fig.labels)
@@ -268,7 +275,7 @@ class Services:
                 if (source / filename).is_file():
                     shutil.copyfile(source / filename, target / filename)
             for reference in original["sources"]:
-                for suffix in (".png", ".npz"):
+                for suffix in (".png", ".npz", "_mask.png", "_projection.png"):
                     file = source / f"src_{reference['id']}{suffix}"
                     if file.is_file():
                         shutil.copyfile(file, target / file.name)
@@ -347,7 +354,7 @@ class Services:
                 np.save(d / "original_labels.npy", labels)
         self.store.save(project)
         with self._lock:
-            self._figures[pid] = Figure(mesh, regions, labels)
+            self._figures[pid] = Figure(mesh, regions, labels, undo=self._undo_stack(pid))
             self._library = None
         return self.project(pid)
 
@@ -372,6 +379,7 @@ class Services:
         for record in project.get("exports", []):
             record["uri"] = family_related.export_uri(pid, record)
         project["can_undo"] = len(fig.undo)
+        project["print_setup"] = print_setup.describe(self, project)
         project["has_model_colors"] = fig.rgb is not None
         return project
 
@@ -513,6 +521,9 @@ class Services:
             raise NikiasError("invalid", "Ya hay 24 imágenes de referencia; quita alguna.")
         sid = uuid.uuid4().hex[:8]
         render.png_file(img, self.store.dir(pid) / f"src_{sid}.png")
+        outline = projection.alpha(data, img.size)         # a cut-out picture keeps its outline
+        if outline is not None:
+            render.png_file(outline, self.store.dir(pid) / f"src_{sid}_mask.png")
         entry = {"id": sid, "kind": "image", "name": (name or "referencia").strip()[:120], "path": path, "size": list(img.size)}
         project["sources"].append(entry)
         self.store.save(project)
@@ -546,9 +557,74 @@ class Services:
         project["sources"] = [s for s in project["sources"] if s["id"] != sid]
         self.store.save(project)
         d = self.store.dir(pid)
-        for f in (d / f"src_{sid}.png", d / f"src_{sid}.npz", d / f"src_{sid}.glb"):
+        for f in (d / f"src_{sid}.png", d / f"src_{sid}.npz", d / f"src_{sid}.glb", d / f"src_{sid}_mask.png", d / f"src_{sid}_projection.png"):
             f.unlink(missing_ok=True)
         return {"removed": sid}
+
+    def project_source(self, pid: str, sid: str, *, preview: bool = False, yaw: Optional[float] = None, pitch: Optional[float] = None,
+                       colors: int = 0, only_unset: bool = False, force: bool = False) -> dict[str, Any]:
+        """Lay a reference picture over the figure from the view whose outline matches and paint what it sees."""
+        from PIL import Image
+        project = self.store.get(pid)
+        entry = next((s for s in project["sources"] if s["id"] == sid), None)
+        if entry is None or entry["kind"] != "image":
+            raise NikiasError("not_found", "Elige una imagen de referencia del proyecto.")
+        fig, d = self._figure(pid), self.store.dir(pid)
+        image = Image.open(d / f"src_{sid}.png").convert("RGB")
+        cut = d / f"src_{sid}_mask.png"
+        character = np.asarray(Image.open(cut).convert("L")) >= 128 if cut.is_file() else projection.mask(image)
+        if not 0.01 < character.mean() < 0.97:
+            raise NikiasError("invalid", "No distingo al personaje del fondo en esa imagen.", "Usa una imagen con el fondo transparente o liso.")
+        kept = entry.get("camera") or {}
+        if kept and (yaw, pitch) == (kept.get("asked_yaw"), kept.get("asked_pitch")):
+            cam = projection.Camera(**{k: kept[k] for k in ("yaw", "pitch", "roll", "size", "x", "y", "agreement")})
+        else:
+            cam = projection.fit(fig.mesh, character, yaw=yaw, pitch=pitch)
+            render.png_file(projection.overlay(fig.mesh, image, character, cam), d / f"src_{sid}_projection.png")
+            project = self.store.get(pid)
+            entry = next(s for s in project["sources"] if s["id"] == sid)
+            entry["camera"] = {**cam.public(), "asked_yaw": yaw, "asked_pitch": pitch}
+            self.store.save(project)
+        good = cam.agreement >= projection.GOOD
+        out = {"source_id": sid, "camera": cam.public(), "good": good, "applied": False,
+               "note": "" if good else "La silueta de la imagen no coincide con ninguna vista de la figura (otra pose u otro encuadre): su color caería fuera de sitio."}
+        if preview or not (good or force):
+            return out
+        rgb, seen = projection.project(fig.mesh, image, character, cam)
+        hit = seen > 0.3
+        if only_unset:
+            hit &= fig.labels == UNSET
+        if not hit.any():
+            raise NikiasError("invalid", "La imagen no da color a ninguna cara.")
+        s = self.settings.get()
+        self._push_undo(fig)
+        if not project["palette"]:
+            project["palette"] = self._palette_entries(pal.reduce(rgb[hit], fig.mesh.areas[hit], colors or s["colors"], s["accent"]))
+        table = np.asarray([pal.from_hex(c["hex"]) for c in project["palette"]], np.uint8)
+        fresh = fig.labels.copy()
+        fresh[hit] = pal.assign(rgb[hit], table)
+        fresh = lab.smooth(fresh, fig.mesh, s["smooth"])
+        if s["min_patch"] > 0:
+            fresh, _ = lab.remove_islands(fresh, fig.mesh, (s["min_patch"] / 100.0 * fig.mesh.diagonal) ** 2 / 4)
+        before = fig.labels
+        fig.labels = np.where(hit, fresh, before).astype(np.uint8)      # what the picture does not see keeps its colour
+        project["method"] = project.get("method") or "projection"
+        self.store.save(project)
+        self._save_labels(pid, fig)
+        area = fig.mesh.areas
+        far = np.sqrt(((pal.rgb_to_lab(rgb[hit]) - pal.rgb_to_lab(table)[pal.assign(rgb[hit], table)]) ** 2).sum(1)) > 35
+        strange = float(area[hit][far].sum() / area[hit].sum())
+        if strange > 0.1:
+            out["note"] = "Parte del dibujo tiene colores que no están en la paleta: usa antes los colores de la imagen o añádelos."
+        return {**out, "applied": True, "colors_missing_share": round(strange, 4), "seen_share": round(float(area[hit].sum() / area.sum()), 4),
+                "changed_share": round(float(area[fig.labels != before].sum() / area.sum()), 4), "can_undo": len(fig.undo)}
+
+    def projection_picture(self, pid: str, sid: str) -> bytes:
+        self.store.get(pid)
+        f = self.store.dir(pid) / f"src_{sid}_projection.png"
+        if not sid.isalnum() or not f.is_file():
+            raise NikiasError("not_found", "Esa referencia todavía no se ha encajado con la figura.")
+        return f.read_bytes()
 
     def source_picture(self, pid: str, sid: str) -> bytes:
         self.store.get(pid)
@@ -696,9 +772,11 @@ class Services:
             fig.labels, removed = lab.remove_islands(fig.labels, fig.mesh, (float(min_patch) / 100.0 * fig.mesh.diagonal) ** 2)
         return {"islands_removed": removed}
 
-    def clean(self, pid: str, min_patch: Optional[float] = None, smooth: Optional[int] = None) -> dict[str, Any]:
+    def clean(self, pid: str, min_patch: Optional[float] = None, smooth: Optional[int] = None, min_detail_mm: Optional[float] = None) -> dict[str, Any]:
         fig = self._figure(pid)
         s = self.settings.get()
+        if min_detail_mm is not None:                      # millimetres of the printed figure
+            min_patch = 100.0 * float(min_detail_mm) / print_setup.scale(self, self.store.get(pid)) / fig.mesh.diagonal
         self._push_undo(fig)
         out = self._clean(fig, s["min_patch"] if min_patch is None else float(min_patch), s["smooth"] if smooth is None else int(smooth))
         self._save_labels(pid, fig)
@@ -857,6 +935,7 @@ class Services:
         current = self._figure(pid).labels
         palette = project["palette"]
         return {"version": row, "changed_faces": int((current != labels).sum()),
+                **bench.score(self._figure(pid).mesh.areas, labels, row["palette"], current, palette),
                 "palette_changed": palette != row["palette"], "current_palette": palette}
 
     def restore_version(self, pid: str, version_id: str) -> dict[str, Any]:
@@ -899,6 +978,8 @@ class Services:
             fig.labels[sel] = color
         if brush:
             radius = float(brush.get("radius_mm") or 1.0)
+            if brush.get("at_print_size"):
+                radius /= print_setup.scale(self, project)
             normals = brush.get("normals") or []
             for n, point in enumerate(brush.get("points") or []):
                 lab.brush(fig.labels, fig.mesh, point, radius, color, normals[n] if n < len(normals) else brush.get("normal"), allowed)
@@ -913,16 +994,12 @@ class Services:
 
     def undo(self, pid: str) -> dict[str, Any]:
         fig = self._figure(pid)
-        if not fig.undo:
+        if not len(fig.undo):
             raise NikiasError("invalid", "No hay nada que deshacer.")
-        previous = fig.undo.pop()
-        if isinstance(previous, tuple):
-            fig.labels, palette, method = previous
-            project = self.store.get(pid)
-            project.update(palette=palette, method=method)
-            self.store.save(project)
-        else:
-            fig.labels = previous
+        fig.labels, palette, method = fig.undo.pop()
+        project = self.store.get(pid)
+        project.update(palette=palette, method=method)
+        self.store.save(project)
         self._save_labels(pid, fig)
         return {"can_undo": len(fig.undo)}
 
@@ -957,8 +1034,8 @@ class Services:
         size = int(np.clip(size, 200, 1600))
         if what == "sources":
             return render.png(self.reference_sheet(pid, size))
-        if what not in ("color", "regions", "clay", "model", "compare", "original"):
-            raise NikiasError("invalid", "what: color, regions, clay, model, compare, original o sources.")
+        if what not in ("color", "regions", "clay", "model", "compare", "original", "print"):
+            raise NikiasError("invalid", "what: color, print, regions, clay, model, compare, original o sources.")
         names = views or [view]
         before = None
         if what in ("compare", "original"):
@@ -971,11 +1048,21 @@ class Services:
             if v not in render.VIEWS and (yaw is None):
                 raise NikiasError("invalid", f"Vista desconocida: {v}.", "Vistas: " + ", ".join(render.VIEWS))
         cull = fig.mesh.stats()["open_edges"] < 0.02 * len(fig.mesh.F)
+        if what == "print":                                # the surface as it is exported, with its borders cut
+            project = self.store.get(pid)
+            surface, labels, _ = print_setup.cut_borders(self, project, fig.mesh, fig.labels)
+            table = np.full((256, 3), render.UNSET_RGB, np.uint8)
+            for k, c in enumerate(project["palette"]):
+                table[k] = pal.from_hex(c["hex"])
+            fig = Figure(surface, fig.regions, labels)
         pictures = []
         for v in names:
             y, p = render.VIEWS.get(v, (35, 25))
             y, p = (yaw if yaw is not None else y), (pitch if pitch is not None else p)
             frame = render.rasterize(fig.mesh.P, fig.mesh.F, yaw=y, pitch=p, size=size, region=region, cull=cull)
+            if what == "print":
+                pictures.append(render.shade(frame, table[fig.labels]))
+                continue
             if what == "compare":
                 pictures += [render.shade(frame, before), render.shade(frame, self.face_colors(pid, "color"))]
                 continue
@@ -1063,21 +1150,24 @@ class Services:
         return out
 
     def _solids(self, mesh: meshes.Mesh, labels: np.ndarray, repair: bool, depth: float) -> tuple[list[tuple[int, np.ndarray, np.ndarray]], dict[str, Any]]:
-        """The figure as one closed solid per colour, repaired first when asked, and what was found and done."""
+        """The figure as one closed solid per colour, repaired first when asked, and what was found, done and measured."""
         before = printable.inspect(mesh.P, mesh.F)
         P, F, L, actions = (printable.repair(mesh.P, mesh.F, labels) if repair else (mesh.P, mesh.F, labels, {}))
         parts, info = solids.split(P, F, L, depth)
-        found = [{"color": int(k) + 1, "faces": int(len(f)), "closed": bool(printable.inspect(p, f)["watertight"])} for k, (p, f) in sorted(parts.items())]
-        check = {"before": self._brief(before, 0), "repair": actions, "core": info["core"] + 1, "depth": round(info["depth"], 4), "solids": found}
+        whole = printable.inspect(P, F)["volume"] if repair else before["volume"]
+        check = {"before": self._brief(before, 0), "repair": actions, "core": info["core"] + 1, "depth": round(info["depth"], 4),
+                 **print_setup.measure(whole, parts, info, self.settings["min_solid_mm"])}
         return [(int(k), p, f) for k, (p, f) in sorted(parts.items())], check
 
     def export(self, pid: str, formats: Optional[list[str]] = None, folder: str = "", variants: bool = True, repair: Optional[bool] = None,
-               split: bool = False, skin_depth: Optional[float] = None, height_mm: Optional[float] = None) -> dict[str, Any]:
+               split: bool = False, skin_depth: Optional[float] = None, height_mm: Optional[float] = None,
+               smooth_borders: Optional[bool] = None) -> dict[str, Any]:
         project = self.store.get(pid)
         fig = self._figure(pid)
         if not project["palette"]:
             raise NikiasError("invalid", "La figura todavía no tiene colores.", "Colorea con color_start o pinta con paint.")
         original_height = float(fig.mesh.extents[2])
+        height_mm = print_setup.height(self, project, height_mm)
         if height_mm is not None and not original_height:
             raise NikiasError("invalid", "La figura no tiene altura sobre el eje Z.")
         scale = height_mm / original_height if height_mm is not None else 1.0
@@ -1103,20 +1193,28 @@ class Services:
         printability: list[dict[str, Any]] = []
         piece_files: list[str] = []
         material_checks: list[dict[str, Any]] = []
-        wanted_parts = [f for f in formats if f in export_parts.PART_DIALECTS]
+        wanted_parts = [f for f in formats if f in (*export_parts.PART_DIALECTS, "parts-stl")]
+        loose, loose_failed = print_setup.pieces(project, scale)
+        cuts: list[dict[str, Any]] = []
+        solid_files: list[dict[str, Any]] = []
 
         def write(stem: str, mesh: meshes.Mesh, labels: np.ndarray, main: bool = False) -> None:
             stem += size_suffix
             if height_mm is not None:
                 mesh = meshes.Mesh(mesh.P * scale, mesh.F, mesh.name)
             unpainted = int((labels == UNSET).sum())
+            mesh, labels, info = print_setup.cut_borders(self, project, mesh, labels, smooth_borders)
+            if info:
+                cuts.append({"name": stem, **info})
+                unpainted = 0                              # the cut surface has no unpainted faces left to tell apart
             labels = np.where(labels == UNSET, 0, labels)
+            beside = loose if main else []
             for f in formats:
                 if f in export.DIALECTS:
                     suffix = {"bambu": "Bambu-Orca", "orca": "OrcaSlicer", "prusa": "Prusa", "color": "color"}[f]
-                    path = export.write_3mf(out_dir / f"{stem} {suffix}.3mf", mesh.P, mesh.F, labels, entries, stem, f)
+                    path = export.write_3mf(out_dir / f"{stem} {suffix}.3mf", mesh.P, mesh.F, labels, entries, stem, f, pieces=beside)
                     files.append(str(path))
-                    material_checks.append(material_check.check(path, f, entries, unpainted, faces=mesh.F, labels=labels))
+                    material_checks.append(material_check.check(path, f, entries, unpainted, faces=mesh.F, labels=labels, pieces=beside))
                 elif f == "obj":
                     files.extend(str(x) for x in export.write_obj(out_dir / f"{stem} color.obj", mesh.P, mesh.F, labels, entries, stem))
                 elif f == "stl":
@@ -1126,9 +1224,14 @@ class Services:
                     parts, check = self._solids(mesh, labels, repair, depth)
                     suffix = {"parts": "partes", "parts-bambu": "partes Bambu-Orca", "parts-prusa": "partes Prusa"}
                     for f in wanted_parts:
-                        path = export_parts.write_parts_3mf(out_dir / f"{stem} {suffix[f]}.3mf", parts, entries, stem, f)
+                        if f == "parts-stl":
+                            written = print_setup.write_solid_stls(out_dir, stem, parts, entries)
+                            solid_files.extend(written)
+                            files.extend(w["file"] for w in written)
+                            continue
+                        path = export_parts.write_parts_3mf(out_dir / f"{stem} {suffix[f]}.3mf", parts, entries, stem, f, pieces=beside)
                         files.append(str(path))
-                        material_checks.append(material_check.check(path, f, entries, unpainted, parts=parts))
+                        material_checks.append(material_check.check(path, f, entries, unpainted, parts=parts, pieces=beside))
                     printability.append({"name": stem, **check})
                 except Exception as exc:                      # one figure's solids failing must not lose the other files
                     log.exception("solids of %s", stem)
@@ -1180,6 +1283,8 @@ class Services:
         self.store.save(project)
         return {"uri": family_related.export_uri(pid, record), "folder": str(out_dir), "files": files, "variants": done_variants, "variants_failed": failed, "uncolored_faces": unset,
                 "printability": printability, "pieces": [Path(f).name for f in piece_files], "material_checks": material_checks,
+                "borders": cuts, "solid_stls": solid_files, "loose_parts": [{"name": p.name, "color": p.color + 1, "faces": len(p.F)} for p in loose],
+                "loose_parts_failed": loose_failed,
                 "size_mm": [round(float(value * scale), 3) for value in fig.mesh.extents],
                 "note": "Las caras sin colorear salen con el color 1." if unset else ""}
 

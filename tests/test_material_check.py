@@ -93,7 +93,7 @@ def test_seven_formats_and_default_faces_from_ui_api(client):
     regions = call(client, "regions_set", project_id=pid)["regions"]
     call(client, "paint", project_id=pid, color=1, regions=[regions[-1]["id"]])
     formats = ["bambu", "orca", "prusa", "color", "parts", "parts-bambu", "parts-prusa"]
-    result = call(client, "result_export", project_id=pid, formats=formats, variants=False)
+    result = call(client, "result_export", project_id=pid, formats=formats, variants=False, smooth_borders=False)
     assert result["uncolored_faces"] > 0
     checks = result["material_checks"]
     assert [c["format"] for c in checks] == formats

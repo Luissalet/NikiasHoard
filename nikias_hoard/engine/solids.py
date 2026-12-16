@@ -100,7 +100,7 @@ def split(P: np.ndarray, F: np.ndarray, labels: np.ndarray, depth: float = 0.02,
     present = np.unique(lab)
     if core is None or core not in present:
         core = int(present[np.argmax([areas[lab == c].sum() for c in present])])
-    info = {"core": core, "depth": depth * diag, "colours": [int(c) for c in present]}
+    info = {"core": core, "depth": depth * diag, "colours": [int(c) for c in present], "thickness": {}}
     skin = lab != core
     if not skin.any():
         return {core: _compact(P, F)}, info
@@ -135,6 +135,7 @@ def split(P: np.ndarray, F: np.ndarray, labels: np.ndarray, depth: float = 0.02,
         wall = edge_skin & (f_lab == c) & (t_lab != c)
         tris = [F[mine], Fd[mine][:, [0, 2, 1]], _wall(a[wall], b[wall], down)]
         out[c] = _compact(Pall, np.concatenate(tris))
+        info["thickness"][c] = (shift[F[mine]].mean(1), areas[mine])          # how deep the skin goes under each of its faces
     wall = edge_skin & (t_lab == core)
     w = _wall(a[wall], b[wall], down)[:, [0, 2, 1]]
     out[core] = _compact(Pall, np.concatenate([F[~skin], Fd[skin], w]))

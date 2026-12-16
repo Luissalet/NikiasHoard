@@ -18,12 +18,12 @@ from __future__ import annotations
 import json
 import zipfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 from xml.sax.saxutils import escape, quoteattr
 
 import numpy as np
 
-from . import mesh as meshes
+from . import loose_parts, mesh as meshes
 
 CONTENT_TYPES = ('<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
                  '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
@@ -163,29 +163,35 @@ def _prusa_config(name: str, faces: int) -> str:
 
 
 def write_3mf(path: Path, P: np.ndarray, F: np.ndarray, labels: np.ndarray, palette: list[dict[str, Any]], name: str, dialect: str,
-              project: bool = False) -> Path:
+              project: bool = False, pieces: Sequence[loose_parts.Piece] = ()) -> Path:
     """The ``orca`` model keeps triangle painting and lets the CLI load its own presets.
 
     ``project`` (``bambu`` only) also writes the project's filaments. Off by default: OrcaSlicer 2.3.1 takes a
     settings file that only lists filaments as unknown presets, warns and loads nothing; without it the figure opens
-    painted and the filament colours are chosen in the slicer."""
+    painted and the filament colours are chosen in the slicer. ``pieces`` are loose parts put beside the figure."""
     path = Path(path)
     base = P.min(0)
     shifted = P - np.array([0.5 * (P[:, 0].min() + P[:, 0].max()), 0.5 * (P[:, 1].min() + P[:, 1].max()), base[2]])   # centred, standing on z = 0
+    if dialect in ("bambu", "orca"):
+        generator = "Nikias's Hoard" if dialect == "orca" else BAMBU_APP
+        files = bambu_parts(shifted, F, labels, palette, name, generator=generator)
+        if project and dialect == "bambu":
+            files["Metadata/project_settings.config"] = bambu_project_settings(palette)
+    else:
+        files = {"3D/3dmodel.model": model_xml(shifted, F, labels, palette, name, dialect)}
+        if dialect == "prusa":
+            files["Metadata/Slic3r_PE_model.config"] = _prusa_config(name, len(F))
+    files = loose_parts.add(files, list(pieces), loose_parts.arrange(shifted, list(pieces)), dialect)
+    write_package(path, files)
+    return path
+
+
+def write_package(path: Path, files: dict[str, str]) -> None:
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         z.writestr("[Content_Types].xml", CONTENT_TYPES)
         z.writestr("_rels/.rels", RELS)
-        if dialect in ("bambu", "orca"):
-            generator = "Nikias's Hoard" if dialect == "orca" else BAMBU_APP
-            for member, text in bambu_parts(shifted, F, labels, palette, name, generator=generator).items():
-                z.writestr(member, text)
-            if project and dialect == "bambu":
-                z.writestr("Metadata/project_settings.config", bambu_project_settings(palette))
-            return path
-        z.writestr("3D/3dmodel.model", model_xml(shifted, F, labels, palette, name, dialect))
-        if dialect == "prusa":
-            z.writestr("Metadata/Slic3r_PE_model.config", _prusa_config(name, len(F)))
-    return path
+        for member, text in files.items():
+            z.writestr(member, text)
 
 
 def write_obj(path: Path, P: np.ndarray, F: np.ndarray, labels: np.ndarray, palette: list[dict[str, Any]], name: str) -> list[Path]:

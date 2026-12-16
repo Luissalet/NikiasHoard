@@ -30,6 +30,7 @@ const english = {
   "Revisar": "Review",
   "Reintentar las que fallaron": "Retry the failed ones",
   "Parar": "Stop",
+  "Banco de coloreado": "Colouring bench",
   "Ocultar": "Hide",
   "Importar figura": "Import figure",
   "Cancelar": "Cancel",

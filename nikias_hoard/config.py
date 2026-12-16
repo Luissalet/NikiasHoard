@@ -40,9 +40,13 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "export_dir": "",            # empty: a "Multicolor" folder next to each figure
     "export_formats": ["bambu", "prusa", "color", "parts", "parts-bambu", "parts-prusa"],
     "skin_depth": 2.0,           # how deep the colour of a one-solid-per-colour file goes, in % of the figure's size (thinner where the figure is)
+    "print_height_mm": 0.0,      # height every figure is exported at unless its project says another; 0 = the size of its file
+    "min_solid_mm": 0.8,         # a colour of the one-solid-per-colour files thinner than this is reported as thin
+    "borders": "auto",           # cut the triangles on a colour border so it runs smooth: auto (coarse meshes), always, never
+    "border_rounds": 3,          # rings of triangles a border is evened over
     "repair": True,              # close, orient and clean the surface before writing the one-solid-per-colour files
 }
-FORMATS = ("bambu", "orca", "prusa", "color", "obj", "stl", "parts", "parts-bambu", "parts-prusa")
+FORMATS = ("bambu", "orca", "prusa", "color", "obj", "stl", "parts", "parts-bambu", "parts-prusa", "parts-stl")
 
 
 @dataclass
@@ -170,6 +174,12 @@ def normalize(data: dict[str, Any]) -> dict[str, Any]:
     data["export_dir"] = str(data.get("export_dir") or "").strip()
     data["skin_depth"] = _clamp(data["skin_depth"], 0.2, 20)
     data["repair"] = bool(data.get("repair", True))
+    data["print_height_mm"] = _clamp(data["print_height_mm"] or 0, 0, 5000)
+    data["min_solid_mm"] = _clamp(data["min_solid_mm"], 0, 20)
+    data["border_rounds"] = _clamp(data["border_rounds"], 1, 10, int)
+    data["borders"] = str(data["borders"]).strip().lower()
+    if data["borders"] not in ("auto", "always", "never"):
+        raise ValueError("borders: auto, always or never")
     formats = data.get("export_formats") or []
     if isinstance(formats, str):
         formats = formats.split(",")

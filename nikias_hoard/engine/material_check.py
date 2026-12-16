@@ -8,7 +8,7 @@ from zipfile import BadZipFile, ZipFile
 
 import numpy as np
 
-from . import export, threemf_read as reader
+from . import export, loose_parts, threemf_read as reader
 
 BAMBU_CONFIG = "Metadata/model_settings.config"
 PRUSA_CONFIG = "Metadata/Slic3r_PE_model.config"
@@ -77,7 +77,7 @@ def _paint(archive, top, oid, fmt, faces, palette, problems):
     return slots
 
 
-def _solids(archive, top, oid, fmt, parts, palette, problems):
+def _solids(archive, top, oid, fmt, parts, palette, problems, pieces=()):
     owner = top["objects"][oid]
     if fmt == "parts-prusa":
         slots = _volumes(archive, oid, [len(f) for _, _, f in parts], problems)
@@ -97,7 +97,7 @@ def _solids(archive, top, oid, fmt, parts, palette, problems):
             objects = [obj for obj, _ in bindings]
             slots = [_extruder(part) for _, part in bindings]
         else:
-            used = sorted({k for k, _, _ in parts})
+            used = sorted({k for k, _, _ in parts} | {piece.color for piece in pieces})
             colors = [value.lower() for value in top["materials"]]
             if colors != [palette[k] + "ff" for k in used]:
                 problems.add("palette")
@@ -117,7 +117,7 @@ def _solids(archive, top, oid, fmt, parts, palette, problems):
         problems.add("overrides")
     return np.asarray(slots, dtype=np.int32)
 
-def check(path: Path, fmt: str, entries: list[dict], unpainted: int, *, faces=None, labels=None, parts=None) -> dict:
+def check(path: Path, fmt: str, entries: list[dict], unpainted: int, *, faces=None, labels=None, parts=None, pieces=()) -> dict:
     """Compare face/solid order as well as counts. No slicer or external preset is involved."""
     palette = [entry["hex"].lower() for entry in entries]
     expected = np.asarray([k for k, _, _ in parts] if parts is not None else labels, dtype=np.int32)
@@ -127,7 +127,9 @@ def check(path: Path, fmt: str, entries: list[dict], unpainted: int, *, faces=No
     try:
         with ZipFile(path) as archive:
             top = reader._model(archive, reader.MAIN)
-            [(oid, _)] = top["items"]
+            oid, _ = top["items"][0]
+            if pieces or len(top["items"]) > 1:
+                result["loose_parts"] = loose_parts.check(archive, top, list(pieces), fmt, palette, problems)
             if fmt == "color":
                 if [color.lower() for color in top["colors"]] != [c + "ff" for c in palette]:
                     problems.add("palette")
@@ -136,7 +138,7 @@ def check(path: Path, fmt: str, entries: list[dict], unpainted: int, *, faces=No
             if parts is None:
                 actual = _paint(archive, top, oid, fmt, faces, palette, problems)
             else:
-                actual = _solids(archive, top, oid, fmt, parts, palette, problems)
+                actual = _solids(archive, top, oid, fmt, parts, palette, problems, pieces)
     except (OSError, BadZipFile, ET.ParseError, KeyError, TypeError, ValueError, IndexError, AttributeError, OverflowError):
         return {**result, "problems": ["unreadable"]}
     if len(actual) != len(expected):

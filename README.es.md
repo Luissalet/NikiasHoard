@@ -20,6 +20,10 @@ se miden en proporción a la figura.
   predeterminados, `<figura> flat.stl` y `<figura> pivot.stl` son variantes. `<figura> base.stl` y las demás piezas
   que reconoce como sueltas aparecen dentro de su figura principal.
 - **Importación y lotes.** Importa un STL o un 3MF pintado y conserva su paleta y pintura. Pon en cola una selección o una colección entera, que sigue aunque reinicies la app, revisa cada resultado en una rejilla con sus cuatro lados, acéptalo, corrígelo a mano o repítelo con otra indicación y exporta juntas las aceptadas.
+- **Impresión.** Indica la altura a la que se imprime la figura y sus piezas sueltas (peana, gafas), cada una en un color de la paleta: van en el mismo 3MF, junto a la figura. Los tamaños se muestran entonces en milímetros de la figura impresa.
+- **Bordes alisados.** En mallas gruesas, la exportación corta los triángulos del borde entre dos colores para que la línea salga suave sin mover la superficie.
+- **Proyectar una imagen.** Nikias busca la vista de la figura cuya silueta coincide con una imagen de referencia recortada, la enseña y pinta las caras que se ven desde ese lado: manchas, logotipos u ojos que no siguen ningún pliegue.
+- **Banco.** Las versiones coloreadas a mano miden al modelo de visión: qué parte de la superficie acierta, figura a figura.
 - **Proyecto.** Al abrir una figura, Nikias suelda sus triángulos, la mide y la corta en regiones. Guarda el proyecto
   por separado y vuelve a abrirlo al elegir el mismo STL. Admite hasta seis millones de triángulos después del soldado. Busca proyectos por nombre o colección y vuelve a abrir una variante desde los resultados.
 - **Regiones**: una figura fundida no tiene materiales, pero donde se juntan dos partes (una manga con un brazo, un
@@ -110,13 +114,15 @@ El bloque `x-knowledge` del manifiesto dice a la memoria central de la familia q
 | Grupo | Herramientas |
 | --- | --- |
 | Biblioteca y proyectos | `status`, `library_scan`, `project_create`, `project_list`, `project_get`, `project_rename`, `project_delete` |
-| Referencias | `source_find`, `source_fetch`, `source_add`, `source_remove`, `source_look` |
+| Referencias | `source_find`, `source_fetch`, `source_add`, `source_remove`, `source_look`, `source_project` |
 | Coloreado | `regions_set`, `color_start`, `job_status`, `job_cancel` |
 | Lotes | `batch_start`, `batch_list`, `batch_status`, `batch_review`, `batch_retry`, `batch_cancel`, `batch_export`, `batch_delete` |
+| Impresión | `print_setup`, `print_check` |
+| Banco | `bench_list`, `bench_set`, `bench_run`, `bench_result` |
 | Versiones y paletas | `version_list`, `version_save`, `version_compare`, `version_restore`, `palette_copy` |
 | Familia | `family_import`, `family_send_export`, `publish_to_memory` |
 | Paleta y pintura | `palette_set`, `paint`, `paint_undo`, `clean` |
-| Vistas y archivos | `figure_look`, `result_export`, `print_check` |
+| Vistas y archivos | `figure_look`, `result_export` |
 | Ajustes | `settings_get`, `settings_set` |
 | Skills, cuando están disponibles en la estantería | `skills_list`, `skill_read`, `skills_refresh`, `skills_library`, `skills_assign` |
 

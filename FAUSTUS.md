@@ -31,8 +31,27 @@ project_create abre STL o 3MF. El 3MF pintado conserva malla, paleta y etiquetas
   `batch_cancel` stops, `batch_export` writes the accepted figures in the background and `batch_delete` forgets the
   batch and keeps its projects. `GET /api/projects/{pid}/review.jpg` is the four-sided picture the review grid shows.
 version_save, version_list, version_compare y version_restore conservan la paleta y la pintura por proyecto.
-palette_copy reutiliza colores y nombres. result_export admite height_mm para escalar la figura, las variantes y las piezas.
+palette_copy reutiliza colores y nombres. version_compare dice además qué parte de la superficie coincide.
 El control de comparación del estudio usa figure_look con what=compare y permite cambiar la vista.
+
+- Print setup (`print_setup.py`, tool `print_setup`; `project_get` returns it as `print_setup`): the height a figure is
+  printed at (the project's, else the setting `print_height_mm`, else the size of its file) scales every export, and
+  `clean min_detail_mm` and brushes `at_print_size` take millimetres of the printed figure. Loose pieces (the
+  figure's own or any STL) given a palette colour go in every 3MF as objects of that colour, scaled with the figure
+  and in a row beside it on the plate (`engine/loose_parts.py`).
+- Colour borders that cut triangles (`engine/borders.py`): the points near a border get a weight per colour evened over
+  `border_rounds` rings, and the triangles on it are cut where two weights are equal, with the new points on the old
+  edges. The surface, its area and its closed edges do not change, faces away from a border keep their colour and
+  small patches hold. Setting `borders`: auto (meshes whose edges are over 0.35 % of the figure's size, not imported
+  3MF), always, never; `result_export smooth_borders` decides for one export and `figure_look what=print` shows it.
+- Projection of a reference picture (`engine/projection.py`, tool `source_project`): cuts the character out of its
+  background (transparency, or a plain ground), looks for the camera (turn, tilt, roll, size, place) whose outline of
+  the figure agrees with it, and gives the faces seen from there the nearest palette colour. `camera.agreement` is the
+  share both outlines have in common, trusted from 0.86. `yaw` says the side for figures that look alike from several.
+  Faces out of sight keep their colour. The reference window shows the outline over the picture before painting.
+- Bench (`bench.py`, tools `bench_list`, `bench_set`, `bench_run`, `bench_result`): saved versions coloured by hand are
+  the truth; a run colours a copy of each figure with the vision model and reports the share of the surface with the
+  right colour, per figure and per colour, so models and instructions can be compared.
 
 - Library (`library_scan`): walks `library_dirs` for STL files, grouped by folder (`group` is the path inside the
   library folder). `<name> <suffix>.stl` with a suffix of `variant_suffixes` (flat, pivot) is a variant of `<name>`;
@@ -89,8 +108,8 @@ El control de comparación del estudio usa figure_look con what=compare y permit
   Colours are not matched to materials: the app writes the digital file only.
 - Paint (`paint`, `paint_undo`, `clean`): fill regions, the same-colour patch around faces, brush spots (points,
   radius in the figure's units, optional normals so the back of a thin part is not painted) or everything; `only_unset` limits it to
-  faces without colour for region, brush and whole-figure fills. Undo stores 20 changes to face colour assignments
-  in memory per open project. `clean` smooths borders and absorbs patches whose area is under the
+  faces without colour for region, brush and whole-figure fills. Undo keeps 20 changes per project on disk (face colours, palette and
+  method), also after the app restarts. `clean` smooths borders and absorbs patches whose area is under the
   square of `min_patch` % of the figure's diagonal (1.2 by default).
 - Pictures (`figure_look`): `what` color, regions (numbered), clay, model (colours before reducing),
   compare (clay next to colour), sources; a named view, several views in a grid, `yaw`/`pitch`, or a close-up
@@ -113,7 +132,9 @@ El control de comparación del estudio usa figure_look con what=compare y permit
   every other colour is a skin made of its faces, the same faces moved inwards along the surface normal by `skin_depth`
   (setting or argument, % of the figure's diagonal, default 2). Nearby surfaces can reduce it to one fifth of
   the requested depth. A wall closes each edge where the patch ends. The core and skins share the
-  internal walls. The export reports whether each mesh is closed (`printability[].solids[].closed`).
+  internal walls. The export reports for each mesh whether it is closed, its volume, its typical and thinnest depth
+  and the share of it under `min_solid_mm` (`printability[].solids`), and the volume of all of them against the figure's.
+  `parts-stl` writes each solid as its own STL in place, read back and measured (`solid_stls`).
   `parts` is plain 3MF (a mesh object per colour with its colour as base material, one assembly object);
   `parts-bambu` is the layout Bambu Studio / OrcaSlicer save for an object with parts, each part with `extruder` =
   palette index + 1; `parts-prusa` is one object whose volumes are the solids, each with its extruder. Files
@@ -145,14 +166,13 @@ El control de comparación del estudio usa figure_look con what=compare y permit
   as a visual reference for vision-based colouring. `engine/pose.py` has a part-matching routine exercised
   by synthetic tests and currently unused by the app.
 - Find a colour border that no fold marks (a pattern on a smooth surface): that needs the brush or a fitting model.
-- Split triangles along a colour border: borders follow the mesh's own triangles.
+- Project a picture in another pose than the figure: its outline does not agree and the tool says so.
 - Bundle filament presets in painted 3MF. Supply the slicer's presets separately in palette order.
-- Cut the solids deeper than the skin: the inside is one colour. Add a figure's loose pieces to the same 3MF (they
-  are written as separate STL files with `split`). Close a large, curved hole faithfully: a rim is closed with a fan
+- Cut the solids deeper than the skin: the inside is one colour. Close a large, curved hole faithfully: a rim is closed with a fan
   around its centre, which suits flat bottoms and small holes and is only watertight, not sculpted, elsewhere.
 - Choose between several web pictures of a character (it takes the lead one of the page), or read reference models
   inside archives.
-- Keep undo steps after the app restarts.
+- Leave clearance between the solids of each colour: they share their walls exactly.
 - Open figures that are not STL.
 
 ## Where things are

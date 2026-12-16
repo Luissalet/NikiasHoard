@@ -20,6 +20,10 @@ untouched. Region and patch thresholds and the browser brush size are measured r
   `<figure> flat.stl` and `<figure> pivot.stl` are variants. `<figure> base.stl` and other matching pieces appear under
   the main figure when they belong to it.
 - **Import and batch.** Import an STL or a painted 3MF and keep editing its palette and face colours. Queue a selection or a whole collection, let it run across restarts, review every result on a grid with its four sides, accept it, correct it by hand or repeat it with another instruction, and export the accepted ones together.
+- **Print setup.** Set the height a figure is printed at and its loose pieces (base, glasses), each in a palette colour: they go in the same 3MF beside the figure. Sizes are then shown in millimetres of the printed figure.
+- **Smooth borders.** On coarse meshes the export cuts the triangles on a colour border so the line runs smooth without moving the surface.
+- **Project a picture.** Nikias finds the view of the figure whose outline matches a cut-out reference picture, shows it, and paints the faces seen from there: spots, logos or eyes that no fold marks.
+- **Bench.** Versions coloured by hand measure the vision model: the share of the surface it colours right, figure by figure.
 - **Project.** Opening a figure welds its triangles, measures it and cuts it into regions. Nikias stores the project
   separately and reopens it when you choose the same STL again. It accepts up to six million triangles after welding. Search projects by name or collection, and reopen variants directly from the results.
 - **Regions**: a fused figure has no materials, but where two parts meet (a sleeve against an arm, a glove against
@@ -105,13 +109,15 @@ The manifest's `x-knowledge` block tells the family's central memory what this a
 | Group | Tools |
 | --- | --- |
 | Library and projects | `status`, `library_scan`, `project_create`, `project_list`, `project_get`, `project_rename`, `project_delete` |
-| References | `source_find`, `source_fetch`, `source_add`, `source_remove`, `source_look` |
+| References | `source_find`, `source_fetch`, `source_add`, `source_remove`, `source_look`, `source_project` |
 | Colouring | `regions_set`, `color_start`, `job_status`, `job_cancel` |
 | Batches | `batch_start`, `batch_list`, `batch_status`, `batch_review`, `batch_retry`, `batch_cancel`, `batch_export`, `batch_delete` |
+| Print | `print_setup`, `print_check` |
+| Bench | `bench_list`, `bench_set`, `bench_run`, `bench_result` |
 | Versions and palettes | `version_list`, `version_save`, `version_compare`, `version_restore`, `palette_copy` |
 | Family | `family_import`, `family_send_export`, `publish_to_memory` |
 | Palette and paint | `palette_set`, `paint`, `paint_undo`, `clean` |
-| Views and files | `figure_look`, `result_export`, `print_check` |
+| Views and files | `figure_look`, `result_export` |
 | Settings | `settings_get`, `settings_set` |
 | Skills, when available on the shelf | `skills_list`, `skill_read`, `skills_refresh`, `skills_library`, `skills_assign` |
 
