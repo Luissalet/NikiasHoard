@@ -5,11 +5,13 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 
-from ..agent_tools import AGENT_INSTRUCTIONS, call_tool, tool_catalog
+from ..agent_tools import AGENT_INSTRUCTIONS, LINK_HEALTH, call_tool, tool_catalog
 from ..config import REPO_ROOT, Config
 from ..hoard_link import skills as family_skills
 from ..hoard_link.agentkit import make_agent_router
+from ..hoard_link.tokens import check_bearer
 from .deps import services
 
 # The procedures of the family's skill library that this app's work needs (the manifest says which); every agent that
@@ -19,6 +21,28 @@ SHELF = family_skills.Shelf("nikias", Config.from_env().data_dir, family_skills.
 
 def _call(name: str, arguments: dict[str, Any], request: Request) -> Any:
     return call_tool(services(request), name, arguments)
+
+
+async def route_link_health(request: Request, call_next):
+    """Handle the passive probe before shared call side effects."""
+    if request.method != "POST" or request.url.path != "/api/agent/call":
+        return await call_next(request)
+    content_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+    if content_type and content_type != "application/json" and not (
+        content_type.startswith("application/") and content_type.endswith("+json")
+    ):
+        return await call_next(request)
+    try:
+        body = await request.json()
+    except ValueError:
+        return await call_next(request)
+    if not isinstance(body, dict) or body.get("name") != LINK_HEALTH:
+        return await call_next(request)
+    if not check_bearer(request.headers.get("authorization"), services(request).token):
+        return JSONResponse({"error": "Invalid MCP token.", "code": "unauthorized"}, status_code=401)
+    if body.get("arguments") not in (None, {}):
+        return JSONResponse({"error": "Link health takes no arguments.", "code": "invalid_arguments"}, status_code=400)
+    return JSONResponse(_call(LINK_HEALTH, {}, request))
 
 
 router = APIRouter()

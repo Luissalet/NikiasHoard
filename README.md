@@ -181,3 +181,5 @@ Install the `dev` extra with `.venv\Scripts\python -m pip install -e ".[dev]"` a
 ## Licence
 
 [MIT](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md).
+
+The read-only `nikias_link_health` tool takes no arguments. Its authenticated HTTP call returns the app ID and version without reading the figure library or checking vision and rendering engines.

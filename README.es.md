@@ -192,3 +192,5 @@ Instala el extra `dev` con `.venv\Scripts\python -m pip install -e ".[dev]"` y e
 ## Licencia
 
 [MIT](LICENSE). Consulta los [avisos de terceros](THIRD_PARTY_NOTICES.md).
+
+La herramienta de solo lectura `nikias_link_health` acepta una llamada HTTP autenticada sin argumentos. Devuelve el ID y la versión de la app sin leer la biblioteca de figuras ni consultar los motores de visión o renderizado.

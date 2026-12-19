@@ -14,6 +14,34 @@ from nikias_hoard.engine import mesh as meshes
 from . import shapes
 
 
+def test_agent_link_health_uses_only_the_token(client, monkeypatch):
+    from nikias_hoard import __version__
+    from nikias_hoard.hoard_link import family, skills
+
+    class TokenOnly:
+        token = client.svc.token
+
+        def __getattr__(self, name):
+            raise AssertionError(f"Probe accessed {name}")
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Probe emitted an event or refreshed skills")
+
+    monkeypatch.setattr(client.app.state, "services", TokenOnly())
+    monkeypatch.setattr(family, "record_call", forbidden)
+    monkeypatch.setattr(skills.Shelf, "refresh_soon", forbidden)
+    tools = client.get("/api/agent/tools").json()["tools"]
+    probe = next(row for row in tools if row["name"] == "nikias_link_health")
+    assert probe["annotations"]["readOnlyHint"] is True
+    assert not probe["inputSchema"].get("required")
+    body = {"name": probe["name"], "arguments": {}}
+    assert client.post("/api/agent/call", json=body).status_code == 401
+    headers = {"Authorization": f"Bearer {TokenOnly.token}"}
+    response = client.post("/api/agent/call", json=body, headers=headers)
+    assert response.status_code == 200
+    assert response.json() == {"ok": True, "app": "nikias", "version": __version__}
+
+
 def write_reference_obj(folder):
     scene = shapes.textured()
     folder.mkdir(parents=True, exist_ok=True)

@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from . import bench, family_actions, mesh_delivery, print_setup, variant_handoffs
 from .config import DEFAULT_SETTINGS
 from .engine.render import VIEWS
+from . import APP_ID, __version__
 from .hoard_link.agentkit import Empty, Tool, ann
 from .hoard_link.agentkit import call_tool as _call_tool
 from .hoard_link.agentkit import tool_catalog as _catalog
@@ -325,7 +326,12 @@ def _settings_set(s: Services, a: SettingsArgs) -> dict[str, Any]:
     return out
 
 
+LINK_HEALTH = "nikias_link_health"
+
+
 TOOLS = [
+    Tool(LINK_HEALTH, _d("Check the HTTP tool connection. Comprobar la conexión HTTP de herramientas."),
+         Empty, ann(read_only=True), lambda svc, args: {"ok": True, "app": APP_ID, "version": __version__}),
     Tool("status", _d("Version, whether the vision model and Blender are reachable, the library folders and the jobs in progress."), Empty,
          ann(read_only=True), lambda s, a: s.status()),
     Tool("library_scan", _d("The print figures (STL) in the user's library folders, with their variants and loose pieces.",
