@@ -40,6 +40,7 @@ log = logging.getLogger("nikias")
 FIGURE_EXTS = (".stl",)
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tga", ".tif", ".tiff")
 MODEL_EXTS = modelio.MODEL_EXTS
+OPEN_EXTS = (*FIGURE_EXTS, ".3mf", ".glb", ".gltf", ".obj")
 SKIP_DIRS = {"multicolor", "__pycache__", ".git", "node_modules"}
 MAX_FACES = 6_000_000
 UNSET = lab.UNSET
@@ -85,6 +86,8 @@ class Services:
         self._figures: "OrderedDict[str, Figure]" = OrderedDict()
         self._library: Optional[dict[str, Any]] = None
         self._reference_index: Optional[list[tuple[str, str]]] = None
+        self._labels_put: dict[str, float] = {}
+        self.proposals: Any = None                         # set by family_proposals.create
         self.batches = Batches(self, config.data_dir / "batches")
 
     # ------------------------------------------------------------------ lifecycle
@@ -250,13 +253,45 @@ class Services:
     def _save_labels(self, pid: str, fig: Figure) -> None:
         np.save(self.store.dir(pid) / "labels.npy", fig.labels)
 
-    def create_project(self, source_path: str, name: str = "") -> dict[str, Any]:
+    def _save_rgb(self, pid: str, rgb: np.ndarray) -> None:
+        np.save(self.store.dir(pid) / "rgb.npy", rgb)
+
+    def set_labels(self, pid: str, labels: np.ndarray) -> None:
+        """Put every face's colour. Several in a row (a proposal kept whole) are one step back."""
+        fig = self._figure(pid)
+        now = time.monotonic()
+        if now - self._labels_put.get(pid, -10.0) > 2:
+            self._push_undo(fig)
+        self._labels_put[pid] = now
+        fig.labels = labels
+        self._save_labels(pid, fig)
+        project = self.store.get(pid)
+        if not project.get("method"):
+            project["method"] = "manual"
+            self.store.save(project)
+
+    def create_project(self, source_path: str, name: str = "", copy: bool = False) -> dict[str, Any]:
         path = Path(str(source_path).strip().strip('"'))
         if not path.is_file():
             raise NikiasError("not_found", f"No encuentro {path}.", "Usa library_scan para ver las figuras de la biblioteca.")
         kind = path.suffix.lower()
-        if kind not in (*FIGURE_EXTS, ".3mf"):
-            raise NikiasError("invalid", "La figura tiene que ser un STL o un 3MF.")
+        if kind not in OPEN_EXTS:
+            raise NikiasError("invalid", "La figura tiene que ser un STL, un 3MF o un modelo con color (GLB, OBJ).")
+        if copy:                                           # another app's export may be cleaned away: keep our own
+            with open(path, "rb") as fh:
+                digest = hashlib.file_digest(fh, "sha256").hexdigest()
+            stem = " ".join("".join(ch if ch not in '<>:"/\\|?*' else " " for ch in (name or path.stem)).split())[:80] or path.stem
+            kept = self.config.data_dir / "imports" / digest
+            known = next(iter(sorted(kept.glob("*" + kind))), None) if kept.is_dir() else None
+            if known is None:
+                kept.mkdir(parents=True, exist_ok=True)
+                known = kept / f"{stem}{kind}"
+                staged = kept / f"{uuid.uuid4().hex}.part"
+                shutil.copyfile(path, staged)
+                staged.replace(known)
+                for side in path.parent.glob("*.mtl") if kind == ".obj" else []:
+                    shutil.copyfile(side, kept / side.name)
+            path = known
         with self._lock:
             for project in self.store.list():
                 if not project.get("variant_of") and not project.get("mesh_delivery") and os.path.normcase(project.get("source", {}).get("path", "")) == os.path.normcase(str(path)):
@@ -290,8 +325,8 @@ class Services:
     def upload_figure(self, name: str, data: bytes) -> dict[str, Any]:
         filename = Path(name).name
         kind = Path(filename).suffix.lower()
-        if kind not in (*FIGURE_EXTS, ".3mf") or not data:
-            raise NikiasError("invalid", "Selecciona un archivo STL o 3MF.")
+        if kind not in OPEN_EXTS or not data:
+            raise NikiasError("invalid", "Selecciona un archivo STL, 3MF, GLB u OBJ.")
         folder = self.config.data_dir / "imports" / hashlib.sha256(data).hexdigest()
         with self._lock:
             folder.mkdir(parents=True, exist_ok=True)
@@ -308,6 +343,8 @@ class Services:
             if kind == ".stl":
                 mesh = meshes.load_stl(path)
                 return mesh, np.full(len(mesh.F), UNSET, np.uint8), [], 0
+            if kind != ".3mf":
+                return self._read_coloured(path)
             data = threemf_read.read_3mf(path)
             points, faces = data["P"], data["F"]
             if not len(faces) or faces.min() < 0 or faces.max() >= len(points) or not np.isfinite(points).all():
@@ -324,6 +361,32 @@ class Services:
             return mesh, labels, palette, data["split_triangles"]
         except (ValueError, KeyError, OSError, ParseError, BadZipFile) as exc:
             raise NikiasError("invalid", f"No se puede leer el archivo {kind.upper()[1:]}: {exc}") from None
+
+    def _read_coloured(self, path: Path) -> tuple[meshes.Mesh, np.ndarray, list[dict[str, Any]], int]:
+        """A model that already has colour (materials or textures): its surface, with the colour reduced to a print palette."""
+        try:
+            scene = modelio.load_model(path)
+        except Exception as exc:  # noqa: BLE001 - whatever a broken file raises
+            raise ValueError(f"{type(exc).__name__}: {exc}"[:200]) from None
+        points, faces = np.asarray(scene.P, float), np.asarray(scene.F, np.int64)
+        if not len(faces):
+            raise ValueError("the model has no surface")
+        scale = 1.0
+        if path.suffix.lower() != ".obj":                  # glTF is in metres; a model of no real size prints at 10 cm
+            tall = float((points.max(0) - points.min(0)).max()) or 1.0
+            scale = 1000.0 if tall * 1000 <= 600 else 100.0 / tall
+        points = points * scale
+        mesh = meshes.from_triangles(points[faces], path.stem)
+        plain = all(m.albedo is None for m in scene.materials) and len({tuple(np.round(np.asarray(m.color, float).reshape(-1)[:3], 3)) for m in scene.materials}) <= 1
+        if plain:
+            return mesh, np.full(len(mesh.F), UNSET, np.uint8), [], 0
+        samples, rgb = source.sample_scene(scene, self.settings["samples"])
+        face_rgb, _ = source.transfer(mesh, samples * scale, rgb)
+        s = self.settings.get()
+        count = max(s["colors"], pal.suggest_count(face_rgb, mesh.areas, 2, 8, s["accent"])["count"])
+        colours = pal.reduce(face_rgb, mesh.areas, count, s["accent"])
+        labels = lab.smooth(pal.assign(face_rgb, colours), mesh, 1)
+        return mesh, labels.astype(np.uint8), self._palette_entries(colours), 0
 
     def _create_project(self, path: Path, name: str, mesh: meshes.Mesh, labels: np.ndarray,
                         palette: list[dict[str, Any]], split_triangles: int, *, regions: np.ndarray | None = None,
@@ -670,7 +733,8 @@ class Services:
                 "candidates": [{"path": full, "kind": kind, "name": Path(full).name} for _, full, kind in hits[:limit]]}
 
     # ------------------------------------------------------------------ colouring
-    def start_color(self, pid: str, mode: str = "auto", colors: int = 0, wish: str = "", source_id: str = "", rounds: int = -1) -> dict[str, Any]:
+    def start_color(self, pid: str, mode: str = "auto", colors: int = 0, wish: str = "", source_id: str = "", rounds: int = -1,
+                    review: bool = False) -> dict[str, Any]:
         project = self.store.get(pid)
         models = [s for s in project["sources"] if s["kind"] == "model"]
         if mode == "auto":
@@ -682,7 +746,26 @@ class Services:
             if not st["available"]:
                 raise NikiasError("unavailable", "No hay modelo de visión disponible para colorear con IA.", st.get("reason", ""))
         return self._enqueue("color", pid, {"mode": mode, "colors": int(colors or 0), "wish": wish.strip(), "source_id": source_id,
-                                             "rounds": int(rounds)})
+                                             "rounds": int(rounds), "review": bool(review)})
+
+    def _color_apart(self, pid: str, say, params: dict[str, Any]) -> dict[str, Any]:
+        """Colour a copy of the figure and leave what changes as a proposal: a piece, a colour, each to keep or discard."""
+        from . import branch
+        on = branch.Branch(self, pid)
+        before = branch.document(on, pid, self.store.dir(pid) / "paints")
+        out = on._color_from_model(pid, say, params) if params["mode"] == "model" else director.run(on, pid, say, params)
+        say("comparando con lo que había", 0.98)
+        changes = branch.differences(self, on, before)
+        branch.sync_sources(self, on)
+        if not changes:
+            return {**out, "proposal": None, "changes": 0}
+        uri = family_related.project_uri(pid)
+        waiting = [row for row in self.proposals.list(uri=uri, status="open")["proposals"] if not row["counts"]["total"]]
+        row = waiting[0] if waiting else self.proposals.open(uri, params.get("wish") or "Colorear con las referencias", agent="Nikias")
+        self.proposals.add(row["id"], changes)
+        pieces = sum(1 for c in changes if c["path"].startswith("regions/"))
+        self.proposals.ready(row["id"], f"{pieces} {'pieza' if pieces == 1 else 'piezas'} y {len(on.store.get(pid)['palette'])} colores")
+        return {**out, "proposal": row["id"], "changes": len(changes)}
 
     def color_now(self, pid: str, say, *, colors: int = 0, wish: str = "") -> dict[str, Any]:
         """Colour a project inside the job that is running (a figure of a batch)."""
@@ -739,7 +822,7 @@ class Services:
         pts, rgb = self.model_samples(pid, src["id"])
         face_rgb, gap = source.transfer(fig.mesh, pts, rgb)
         fig.rgb = face_rgb
-        np.save(self.store.dir(pid) / "rgb.npy", face_rgb)
+        self._save_rgb(pid, face_rgb)
         say("eligiendo los colores de impresión", 0.6)
         s = self.settings.get()
         suggestion = pal.suggest_count(face_rgb, fig.mesh.areas, 2, 8, s["accent"])
@@ -879,6 +962,25 @@ class Services:
             palette = self._palette_entries(pal.reduce(rgb, k=count or settings["colors"], accent=settings["accent"]))
             return self._apply_palette(project, palette, "nearest")
 
+    def apply_colours(self, pid: str, colours: list[dict[str, Any]], match: str = "nearest") -> dict[str, Any]:
+        """Use a palette from anywhere (a photo, a brand, another app): what is painted goes to its nearest new colour."""
+        palette = []
+        for colour in colours:
+            hexed = colour.get("value") or colour.get("hex")
+            try:
+                rgb = pal.from_hex(str(hexed))
+            except (ValueError, TypeError):
+                raise NikiasError("invalid", f"{hexed!r} no es un color.", "Escríbelo como #rrggbb.") from None
+            entry = {"hex": pal.to_hex(rgb), "name": str(colour.get("name") or pal.name_of(rgb)).strip()[:40]}
+            if colour.get("name"):
+                entry["custom_name"] = True
+            if all(entry["hex"] != c["hex"] for c in palette):
+                palette.append(entry)
+        if not palette:
+            raise NikiasError("invalid", "La paleta no trae ningún color.")
+        with self._lock:
+            return self._apply_palette(self.store.get(pid), palette[:16], match)
+
     def _apply_palette(self, project: dict[str, Any], palette: list[dict[str, Any]], match: str) -> dict[str, Any]:
         pid, old = project["id"], project["palette"]
         fig = self._figure(pid)
@@ -936,7 +1038,7 @@ class Services:
         palette = project["palette"]
         return {"version": row, "changed_faces": int((current != labels).sum()),
                 **bench.score(self._figure(pid).mesh.areas, labels, row["palette"], current, palette),
-                "palette_changed": palette != row["palette"], "current_palette": palette}
+                "palette_changed": [(c["hex"], c.get("name")) for c in palette] != [(c["hex"], c.get("name")) for c in row["palette"]], "current_palette": palette}
 
     def restore_version(self, pid: str, version_id: str) -> dict[str, Any]:
         with self._lock:
@@ -1288,6 +1390,16 @@ class Services:
                 "size_mm": [round(float(value * scale), 3) for value in fig.mesh.extents],
                 "note": "Las caras sin colorear salen con el color 1." if unset else ""}
 
+    def painted_3mf(self, project: dict[str, Any], path: Path, dialect: str = "orca") -> Path:
+        """The figure as it would be printed, in one painted 3MF, without leaving a record among the exports."""
+        fig = self._figure(project["id"])
+        k = print_setup.scale(self, project)
+        mesh = meshes.Mesh(fig.mesh.P * k, fig.mesh.F, fig.mesh.name) if k != 1 else fig.mesh
+        mesh, labels, _ = print_setup.cut_borders(self, project, mesh, fig.labels)
+        loose, _ = print_setup.pieces(project, k)
+        entries = [{"hex": c["hex"], "name": _name_of(c), "material": "PLA"} for c in project["palette"]]
+        return Path(export.write_3mf(path, mesh.P, mesh.F, np.where(labels == UNSET, 0, labels), entries, project["name"], dialect, pieces=loose))
+
     @staticmethod
     def _fill_unset(labels: np.ndarray, mesh: meshes.Mesh) -> np.ndarray:
         """Faces without a colour take the one around them, ring by ring."""
@@ -1389,6 +1501,8 @@ class Services:
                 job["result"] = self.batches.run_item(job, say)
             elif job["kind"] == "batch_export":
                 job["result"] = self.batches.run_export(job, say)
+            elif params.get("review") and self.proposals is not None:
+                job["result"] = self._color_apart(job["project_id"], say, params)
             elif params["mode"] == "model":
                 job["result"] = self._color_from_model(job["project_id"], say, params)
             else:

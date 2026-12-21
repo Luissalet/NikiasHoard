@@ -12,13 +12,14 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
-from . import APP_ID, SERVICE, __version__, family_related
+from . import APP_ID, SERVICE, __version__, family_materials, family_proposals, family_related
 from .api import ROUTERS
 from .api.agent import route_link_health
 from .api.agent import SHELF
+from .api.deps import PROPOSALS, Running
 from .config import Config
 from .errors import NikiasError
-from .hoard_link import family
+from .hoard_link import fam_proposals, family
 from .hoard_link.agentkit import format_issues, issues_of
 from .hoard_link.guard import install_guard
 from .hoard_link.service import health_router, install_error_handlers, install_pwa, install_spa
@@ -34,6 +35,8 @@ def create_app(config: Config | None = None, services: Services | None = None) -
     async def lifespan(app: FastAPI):
         svc = services or Services(config)
         app.state.services = svc
+        family_proposals.create(svc)
+        Running.services = svc
         svc.start()
         threading.Thread(target=SHELF.refresh, kwargs={"force": True}, daemon=True, name="nikias-skills").start()
         logging.getLogger("nikias").info("Nikias's Hoard %s - data in %s", __version__, config.data_dir)
@@ -41,6 +44,8 @@ def create_app(config: Config | None = None, services: Services | None = None) -
             yield
         finally:
             svc.stop()
+            if svc.proposals is not None:
+                svc.proposals.close()
 
     app = FastAPI(title="Nikias's Hoard", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.config = config
@@ -65,6 +70,8 @@ def create_app(config: Config | None = None, services: Services | None = None) -
     app.include_router(health_router(SERVICE, __version__, extra=lambda: _health(app)))
     for router in ROUTERS:
         app.include_router(router)
+    family_materials.install(app, lambda: app.state.services)
+    fam_proposals.install_fastapi(app, PROPOSALS)
     family_related.install(app)         # project addresses: "Related across the family" on the open figure
     install_pwa(app, name="Nikias's Hoard", short_name="Nikias", theme="#1c141a", background="#1c141a", cache="nikias-hoard-assets",
                 lang="es", static_dir=STATIC_DIR, version=__version__)

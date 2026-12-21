@@ -33,17 +33,46 @@
     "production-planning"
   ],
   "x-family": {
-    "link_check": {"health_tool": "nikias_link_health"},
+    "link_check": {
+      "health_tool": "nikias_link_health"
+    },
     "open": [
-      {"uri": "hoard://nikias/project/{id}", "path": "/#/project/{id}"},
-      {"uri": "hoard://nikias/figure/{id}", "path": "/#/figure/{id}"},
-      {"uri": "hoard://nikias/reference/{project}/{id}", "path": "/#/project/{project}/reference/{id}"},
-      {"uri": "hoard://nikias/export/{project}/{id}", "path": "/#/project/{project}/export/{id}"},
-      {"uri": "hoard://nikias/part/{project}/{id}", "path": "/#/project/{project}/part/{id}"},
-      {"uri": "hoard://nikias/export/{id}", "path": "/#/project/{id}/export"}
+      {
+        "uri": "hoard://nikias/project/{id}",
+        "path": "/#/project/{id}"
+      },
+      {
+        "uri": "hoard://nikias/figure/{id}",
+        "path": "/#/figure/{id}"
+      },
+      {
+        "uri": "hoard://nikias/reference/{project}/{id}",
+        "path": "/#/project/{project}/reference/{id}"
+      },
+      {
+        "uri": "hoard://nikias/export/{project}/{id}",
+        "path": "/#/project/{project}/export/{id}"
+      },
+      {
+        "uri": "hoard://nikias/part/{project}/{id}",
+        "path": "/#/project/{project}/part/{id}"
+      },
+      {
+        "uri": "hoard://nikias/export/{id}",
+        "path": "/#/project/{id}/export"
+      }
     ],
     "handoffs": [
-      {"v": 1, "tool": "colour_mesh", "accepts": ["phidias/project", "phidias/export", "vulcan/model"], "result_kind": "nikias/project"}
+      {
+        "v": 1,
+        "tool": "colour_mesh",
+        "accepts": [
+          "phidias/project",
+          "phidias/export",
+          "vulcan/model"
+        ],
+        "result_kind": "nikias/project"
+      }
     ],
     "isolated_instance": {
       "data_env": "NIKIAS_DATA_DIR",
@@ -51,10 +80,121 @@
     },
     "production": {
       "handoffs": [
-        {"accepts": "closed-print-mesh", "produces": ["coloured-3mf"], "skill": "studio-nikias-print-color", "check": {"en": "Check the colour regions, supports and geometry. For multiple filaments, export the painted orca 3MF and verify deposited colours with hub_print_slice and profiles in palette order. For one filament, use a standard one-colour 3MF.", "es": "Comprueba las zonas de color, los soportes y la geometría. Para varios filamentos, exporta el 3MF pintado orca y comprueba los colores depositados con hub_print_slice y los perfiles en orden de paleta. Para un filamento, usa un 3MF estándar de un color."}}
+        {
+          "accepts": "closed-print-mesh",
+          "produces": [
+            "coloured-3mf"
+          ],
+          "skill": "studio-nikias-print-color",
+          "check": {
+            "en": "Check the colour regions, supports and geometry. For multiple filaments, export the painted orca 3MF and verify deposited colours with hub_print_slice and profiles in palette order. For one filament, use a standard one-colour 3MF.",
+            "es": "Comprueba las zonas de color, los soportes y la geometría. Para varios filamentos, exporta el 3MF pintado orca y comprueba los colores depositados con hub_print_slice y los perfiles en orden de paleta. Para un filamento, usa un 3MF estándar de un color."
+          }
+        }
       ]
     },
-    "copilot": true
+    "copilot": true,
+    "materials": {
+      "v": 1,
+      "things": [
+        {
+          "kind": "project",
+          "type": "mesh",
+          "label": {
+            "es": "Figura",
+            "en": "Figure"
+          },
+          "formats": [
+            "mesh/3mf",
+            "mesh/glb",
+            "mesh/stl",
+            "image/png",
+            "style/json"
+          ]
+        }
+      ],
+      "accepts": [
+        {
+          "type": [
+            "mesh/stl",
+            "mesh/3mf",
+            "mesh/glb",
+            "mesh/obj"
+          ],
+          "tool": "project_create",
+          "id": "figure",
+          "args": {
+            "source": "$path",
+            "name": "$title?",
+            "copy_file": true
+          },
+          "gives": {
+            "kind": "project",
+            "id": "id",
+            "title": "name"
+          },
+          "does": {
+            "es": "Abre la figura y la separa en piezas para colorearla",
+            "en": "Opens the figure and cuts it into parts to colour it"
+          },
+          "time": "seconds"
+        },
+        {
+          "type": [
+            "image/png",
+            "image/jpeg",
+            "image/webp"
+          ],
+          "into": "project",
+          "tool": "source_add",
+          "id": "reference",
+          "args": {
+            "project_id": "$into",
+            "path": "$path",
+            "name": "$title?"
+          },
+          "does": {
+            "es": "Añade la imagen como referencia de color",
+            "en": "Adds the image as a colour reference"
+          },
+          "time": "seconds"
+        },
+        {
+          "type": [
+            "mesh/glb",
+            "mesh/obj"
+          ],
+          "into": "project",
+          "tool": "source_add",
+          "id": "textured",
+          "args": {
+            "project_id": "$into",
+            "path": "$path",
+            "name": "$title?"
+          },
+          "does": {
+            "es": "Usa el modelo con texturas para dar color a la figura",
+            "en": "Uses the textured model to colour the figure"
+          },
+          "time": "seconds"
+        },
+        {
+          "type": "style/json",
+          "into": "project",
+          "tool": "palette_apply",
+          "args": {
+            "project_id": "$into",
+            "style": "$json"
+          },
+          "does": {
+            "es": "Pinta la figura con esos colores",
+            "en": "Paints the figure with those colours"
+          },
+          "time": "seconds"
+        }
+      ],
+      "delivers": []
+    }
   },
   "placeholders": [
     "NIKIAS_DIR",
@@ -134,7 +274,10 @@
     "limit": 6
   },
   "x-knowledge": {
-    "writes": ["project", "export"],
+    "writes": [
+      "project",
+      "export"
+    ],
     "events": []
   }
 }

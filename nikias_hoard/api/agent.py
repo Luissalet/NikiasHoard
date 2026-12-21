@@ -12,7 +12,7 @@ from ..config import REPO_ROOT, Config
 from ..hoard_link import skills as family_skills
 from ..hoard_link.agentkit import make_agent_router
 from ..hoard_link.tokens import check_bearer
-from .deps import services
+from .deps import PROPOSALS, services
 
 # The procedures of the family's skill library that this app's work needs (the manifest says which); every agent that
 # connects gets them. create_app points the shelf at the running app's data folder.
@@ -47,4 +47,4 @@ async def route_link_health(request: Request, call_next):
 
 router = APIRouter()
 router.include_router(make_agent_router(tools_fn=tool_catalog, call_fn=_call, token_fn=lambda request: services(request).token,
-                                        instructions=AGENT_INSTRUCTIONS, app_name="nikias", skills=SHELF))
+                                        instructions=AGENT_INSTRUCTIONS, app_name="nikias", skills=SHELF, proposals=PROPOSALS))

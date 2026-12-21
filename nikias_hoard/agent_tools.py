@@ -116,8 +116,9 @@ class FigureId(BaseModel):
 
 
 class CreateArgs(BaseModel):
-    source: str = Field(..., min_length=1, max_length=1000, description="Path to the figure's STL or painted 3MF.")
+    source: str = Field(..., min_length=1, max_length=1000, description="Path to the figure: an STL, a painted 3MF or a model with colour (GLB, OBJ).")
     name: str = Field("", max_length=120)
+    copy_file: bool = Field(False, description="Keep a copy of the file with the project, for one that may be deleted where it is.")
 
 
 class CatalogueArgs(ProjectId):
@@ -180,11 +181,18 @@ class ColorArgs(ProjectId):
     wish: str = Field("", max_length=500, description='With ai: what the user wants, in words ("shoes in red", "no white, I do not have it").')
     source_id: str = Field("", max_length=32, description="With model: which model source to take the colours from (default: the best fitting).")
     rounds: int = Field(-1, ge=-1, le=6, description="With ai: times the model may review and correct its colouring (-1 = the setting director_rounds).")
+    review: bool = Field(False, description="Leave the figure as it is and hand the result over as a proposal: one change per piece and per colour, to keep or discard.")
 
 
 class PaletteCopyArgs(ProjectId):
     source_project_id: str
     match: Literal["nearest", "position"] = "nearest"
+
+
+class PaletteApplyArgs(ProjectId):
+    style: Optional[dict[str, Any]] = Field(None, description='A style/json palette: {"colors": [{"name", "value": "#rrggbb"}]}.')
+    colors: Optional[list[dict[str, Any]]] = Field(None, max_length=64, description='The colours themselves: [{"name", "value": "#rrggbb"}]. At most 16 are used.')
+    match: Literal["nearest", "position"] = Field("nearest", description="nearest: what is painted takes the most alike new colour. position: colour 1 becomes colour 1.")
 
 
 class VersionSaveArgs(ProjectId):
@@ -341,7 +349,7 @@ TOOLS = [
          ann(read_only=True), lambda s, a: s.library_figure(a.figure_id)),
     Tool("project_create", _d("Open an STL or 3MF as a project and cut it into regions. A painted 3MF keeps its face colours and palette. Opening the same file again returns its project.",
                               synonyms="abrir figura, nuevo proyecto"), CreateArgs, ann(draft_safe=True, idempotent=True),
-         lambda s, a: s.create_project(a.source, a.name), timeout_s=600),
+         lambda s, a: s.create_project(a.source, a.name, a.copy_file), timeout_s=600),
     Tool("family_send_export", _d("Send a 3MF export to a shared project or catalogue it in the model library."),
          FamilySendArgs, ann(draft_safe=True, idempotent=True),
          lambda s, a: family_actions.send_export(s, a.project_id, a.export_id, a.filename, a.destination), timeout_s=900),
@@ -391,7 +399,7 @@ TOOLS = [
          lambda s, a: s.set_regions(a.project_id, a.detail, a.max_regions) if (a.detail or a.max_regions) else s.regions(a.project_id), timeout_s=600),
     Tool("color_start", _d("Colour the figure in the background from its references. Returns a job id for job_status.",
                            "Replaces the current colouring (paint_undo brings it back).", "colorear, pintar con IA, pasar texturas"),
-         ColorArgs, ann(draft_safe=True), lambda s, a: s.start_color(a.project_id, a.mode, a.colors, a.wish, a.source_id, a.rounds)),
+         ColorArgs, ann(draft_safe=True), lambda s, a: s.start_color(a.project_id, a.mode, a.colors, a.wish, a.source_id, a.rounds, a.review)),
     Tool("batch_start", _d("Queue figures for colouring: a list of ids, or a whole collection of the library (group) in one call.",
                            "The queue is kept on disk and goes on after a restart. Review the results with batch_review and write the accepted ones with batch_export.",
                            "lote, colección entera, cola"),
@@ -428,6 +436,9 @@ TOOLS = [
                                                                              only_unset=a.only_unset, force=a.force), timeout_s=600),
     Tool("palette_copy", _d("Copy a named palette from another project and remap painted faces by nearest colour or matching slot."),
          PaletteCopyArgs, ann(draft_safe=True), lambda s, a: s.copy_palette(a.project_id, a.source_project_id, a.match)),
+    Tool("palette_apply", _d("Use a palette that comes from a photo, a brand or another app: painted faces take their nearest new colour.",
+                             "Give style (style/json) or colors.", "usar paleta, colores de una foto"),
+         PaletteApplyArgs, ann(draft_safe=True), lambda s, a: s.apply_colours(a.project_id, a.colors or (a.style or {}).get("colors") or [], a.match)),
     Tool("version_list", _d("List the saved colouring versions of a project."), ProjectId, ann(read_only=True),
          lambda s, a: {"versions": s.versions(a.project_id)}),
     Tool("version_save", _d("Save the current face colours and palette as a named version."), VersionSaveArgs,
