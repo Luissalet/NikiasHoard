@@ -33,6 +33,7 @@
     "production-planning"
   ],
   "x-family": {
+    "hosted": true,
     "link_check": {
       "health_tool": "nikias_link_health"
     },

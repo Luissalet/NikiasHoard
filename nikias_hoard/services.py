@@ -108,7 +108,9 @@ class Services:
             self._worker_ready.notify()
 
     def health(self) -> dict[str, Any]:
-        return {"projects": len(self.store.list()), "jobs_running": sum(1 for j in self.jobs.values() if j["state"] == "running")}
+        with self._lock:
+            running = sum(1 for j in self.jobs.values() if j["state"] == "running")
+            return {"projects": len(self.store.list()), "jobs_running": running, "busy": bool(running or self._queue)}
 
     def status(self) -> dict[str, Any]:
         found = blender.find_blender(self.settings["blender"])
