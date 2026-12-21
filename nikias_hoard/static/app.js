@@ -207,7 +207,7 @@ function drawProjects() {
         mini(`/api/projects/${p.id}/thumb.png?v=${Math.round(p.updated || 0)}`),
         el('span', { class: 'nombre' }, el('span', { title: p.name }, p.name), caption ? el('small', {}, caption) : null),
         strip(p.id)),
-      el('button', { class: 'h-btn h-btn-0 h-btn-i', type: 'button', title: tr('Borrar el proyecto', 'Delete project'), 'aria-label': tr('Borrar ', 'Delete ') + p.name,
+      el('button', { class: 'h-btn h-btn-0 h-btn-i', type: 'button', title: tr('Eliminar el proyecto', 'Delete project'), 'aria-label': tr('Eliminar ', 'Delete ') + p.name,
         onclick: () => removeProject(p) }, icon('x')));
   }));
 }
@@ -236,7 +236,7 @@ $('projects-retry').addEventListener('click', loadProjects);
 $('project-search').addEventListener('input', drawProjects);
 
 async function removeProject(p) {
-  if (!await confirmBox(tr(`¿Borrar «${p.name}»?`, `Delete “${p.name}”?`), tr('Se borra su coloreado. El archivo de la figura y lo exportado se quedan.', 'Its colouring is deleted. The figure file and the exports stay.'), tr('Borrar', 'Delete'), true)) return;
+  if (!await confirmBox(tr(`¿Eliminar «${p.name}»?`, `Delete “${p.name}”?`), tr('Se elimina su coloreado. El archivo de la figura y lo exportado se quedan.', 'Its colouring is deleted. The figure file and the exports stay.'), tr('Eliminar', 'Delete'), true)) return;
   try {
     await call('project_delete', { project_id: p.id });
     if (state.project?.id === p.id) {

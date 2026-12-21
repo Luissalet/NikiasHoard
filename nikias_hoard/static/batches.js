@@ -111,7 +111,7 @@ function openReview() {
     el('header', { class: 'review-head' }, el('h2', { class: 'review-title' }), el('span', { class: 'review-progress nota', role: 'status' }), el('span', { class: 'h-crece' }),
       el('button', { class: 'h-btn review-accept', type: 'button', onclick: async () => {
         for (const item of current.items.filter((i) => kindOf(i) === 'review')) if (!await act('batch_review', { figure_id: item.figure_id, verdict: 'accepted' })) return;
-      } }, tr('Aceptar todas', 'Accept all')),
+      } }, tr('Aceptar todas', 'Keep all')),
       el('button', { class: 'h-btn h-btn-1 review-export', type: 'button', onclick: () => act('batch_export', {}) }),
       el('button', { class: 'h-btn h-btn-0', type: 'button', onclick: () => dialog.close() }, tr('Cerrar', 'Close'))),
     el('div', { class: 'h-seg review-filters', role: 'group', 'aria-label': tr('Qué figuras se ven', 'Which figures are shown') }),
