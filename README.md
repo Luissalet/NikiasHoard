@@ -15,11 +15,12 @@ untouched. Region and patch thresholds and the browser brush size are measured r
 
 ## What it does
 
+- **Colouring to go through part by part.** What an agent or the vision model proposes for a figure waits on the figure itself: switch between the colours it has and the proposed ones, step through the parts it changes with the old and the new colour beside each, and keep or discard them one by one or all together. Nothing is painted until you keep it, and it can be undone.
 - **Library.** Set the folders where you keep your figures. The library groups STL figures by folder and lets you
-  search by name or filter by collection. It skips `Multicolor` folders and shows a photo when a photo folder has one of the same name. With the default suffixes, files named
+  search by name or filter by collection. Every figure has its picture, also those never opened. It skips `Multicolor` folders. With the default suffixes, files named
   `<figure> flat.stl` and `<figure> pivot.stl` are variants. `<figure> base.stl` and other matching pieces appear under
   the main figure when they belong to it.
-- **Import and batch.** Import an STL or a painted 3MF and keep editing its palette and face colours. Queue a selection or a whole collection, let it run across restarts, review every result on a grid with its four sides, accept it, correct it by hand or repeat it with another instruction, and export the accepted ones together.
+- **Open and batch.** Drop an STL, a painted 3MF, a GLB or an OBJ on the studio and keep editing its palette and face colours. Queue a selection or a whole collection, let it run across restarts, review every result on a grid with its four sides, accept it, correct it by hand or repeat it with another instruction, and export the accepted ones together.
 - **Print setup.** Set the height a figure is printed at and its loose pieces (base, glasses), each in a palette colour: they go in the same 3MF beside the figure. Sizes are then shown in millimetres of the printed figure.
 - **Smooth borders.** On coarse meshes the export cuts the triangles on a colour border so the line runs smooth without moving the surface.
 - **Project a picture.** Nikias finds the view of the figure whose outline matches a cut-out reference picture, shows it, and paints the faces seen from there: spots, logos or eyes that no fold marks.
@@ -35,14 +36,14 @@ untouched. Region and patch thresholds and the browser brush size are measured r
 - **Colour from a textured model.** Add an OBJ, GLB, glTF or DAE. FBX and `.blend` references use a local converter and retain the saved pose.
   Nikias aligns the model to the figure and measures the fit. It samples nearby texture colours for each triangle,
   reduces them to the print palette and reports whether that palette covers the dominant reference colours.
-  **Colorear** uses direct transfer when a model fits and vision-based colouring otherwise. It becomes available
-  after you add a reference.
-- **Character references.** Drop, paste or upload pictures. **Buscar por nombre** finds models and images
-  in your reference folders. **Añadir por ruta** accepts a model, image or folder. **Buscar imagen del personaje** searches the web by the
+  **Colour** uses direct transfer when a model fits and vision-based colouring otherwise. It becomes available
+  after you add a reference or when a vision model is running.
+- **Character references.** Drop, paste or upload pictures. **In my folders** finds models and images
+  in your reference folders. **By path** accepts a model, image or folder. **Look for the character online** searches the web by the
   figure's name and collection. Depending on the collection, it uses official artwork, the lead image on the
   collection's wiki or an encyclopedia. The project keeps the source page URL and you can remove the reference.
-  **Colorear con IA** accepts optional colouring instructions and can start without references when a vision
-  model is available. It tries a web lookup if enabled in **Ajustes**.
+  **Colour** can use the references or the vision model, accepts instructions, and can start without references when
+  that model is available. It tries a web lookup if enabled in **Settings**.
   Use a reference image to build a palette and remap the colours already painted.
 - **Colour directed by the vision model**: the model looks at the references, chooses the palette, writes down which
   colour each part of the character takes (hair, each piece of clothing, skin, eyes, soles, what it holds), and is
@@ -58,15 +59,15 @@ untouched. Region and patch thresholds and the browser brush size are measured r
   colour keep its own. You can change a colour or its name, add or merge colours and choose which one is the
   object's own (colour 1, used for unpainted triangles on export). The palette supports up to 16 colours.
   Vision-based colouring drops colours left on no triangle at the end of the job.
-- **Painting by hand.** In **Pieza**, the piece under the cursor lights up and a click fills it. The studio selects
+- **Painting by hand.** With **Part**, the piece under the cursor lights up and a click fills it. The studio selects
   it when you open a coloured figure in orbit mode. Drag to turn the figure, use keys 1–9 to choose a colour, or
-  Shift + click to fill just the patch. **Mancha** fills the patch of a single colour. With **Pincel**, drag to paint.
+  Shift + click to fill just the patch. **Patch** fills the patch of a single colour. With **Brush**, drag to paint.
   The brush size is a percentage of the figure’s diagonal. Alt + click picks a colour. Undo keeps up to 20 changes
   to triangle colour assignments per open project in memory.
 - **Clean-up.** Nikias smooths colour borders and merges small patches into the colour they share the longest border
   with. The default area threshold is the square of 1.2% of the figure's diagonal. The palette shows the surface
   share and patch count for each colour.
-- **Views.** The 3D view shows colours, regions or clay. The `figure_look` tool can also render fixed views or a close-up,
+- **Views.** The 3D view shows colours, regions or clay, turns to four fixed sides and draws the printed size of the figure in millimetres. The `figure_look` tool can also render fixed views or a close-up,
   compare clay and colour, show colours before palette reduction or show the references.
 - **Export.** Write painted 3MF (`bambu` or `prusa`), a painted 3MF for slicing with external presets (`orca`),
   a standard-colour 3MF (`color`), an OBJ with one material per colour, or one STL surface per colour. The export
@@ -87,9 +88,11 @@ untouched. Region and patch thresholds and the browser brush size are measured r
   those that would hang in the air. By default, exporting solids repairs the surface (repeated and empty faces and
   dust dropped, inverted outer shells reoriented, recognised open rims closed). The export dialog can preview
   the repair report before writing files. When the main mesh has multiple separate pieces of at least 20
-  triangles, **Exportar** can also write each of those pieces as its own STL standing on the plate.
+  triangles, **Export** can also write each of those pieces as its own STL standing on the plate.
 
 ## Connection with Faustus and Hoard Hub
+
+**Materials.** Other apps can show a coloured figure turning, take it as 3MF, GLB, STL or picture, use its palette as a style, and send Nikias meshes, reference pictures and palettes. The figures of the library can be used the same way before opening them. Space previews any figure, Ctrl K gives the commands of the open one.
 
 **Family addresses.** The Hub can open an exact library figure, project, reference or export. An old export address opens the latest export when available. Arrival focuses and marks the destination. An opened project shows **Related across the family** using the stored name and collection.
 Find a shared file from the project picker and open it as a figure or add it as a reference. The studio keeps the original family address.
@@ -116,12 +119,13 @@ The manifest's `x-knowledge` block tells the family's central memory what this a
 | Bench | `bench_list`, `bench_set`, `bench_run`, `bench_result` |
 | Versions and palettes | `version_list`, `version_save`, `version_compare`, `version_restore`, `palette_copy` |
 | Family | `family_import`, `family_send_export`, `publish_to_memory` |
-| Palette and paint | `palette_set`, `paint`, `paint_undo`, `clean` |
+| Palette and paint | `palette_set`, `palette_apply`, `paint`, `paint_undo`, `clean` |
+| Proposals | `proposal_add`, `proposal_decide`, `proposal_get`, `proposal_list`, `proposal_open`, `proposal_ready`, `proposal_undo` |
 | Views and files | `figure_look`, `result_export` |
 | Settings | `settings_get`, `settings_set` |
 | Skills, when available on the shelf | `skills_list`, `skill_read`, `skills_refresh`, `skills_library`, `skills_assign` |
 
-The **Skills** button opens the app's shelf of procedures from the family library. Agents can read available
+**Procedures for agents**, in the ⋯ menu, opens the app's shelf of procedures from the family library. Agents can read available
 procedures via MCP, including as prompts. The Faustus icon opens the shared assistant panel when enabled.
 
 For HTTP integration, use `GET /api/agent/tools` for schemas and `POST /api/agent/call` with the app's bearer
@@ -140,11 +144,11 @@ python -m venv .venv
 
 Open http://127.0.0.1:5252 by default. Use the URL printed at startup if the preferred port is occupied.
 Set the port with `--port` or `NIKIAS_PORT` and move data from `data/` with `--data-dir` or `NIKIAS_DATA_DIR`.
-Use `--browser` to open the studio at startup. The studio interface is in Spanish.
+Use `--browser` to open the studio at startup. The studio is in Spanish and English.
 
-Set the figure, reference and photo folders in **Ajustes**. FBX and `.blend` references need the optional local
-converter. Set its executable path in **Ajustes**, or use `NIKIAS_BLENDER` (`BLENDER` if `NIKIAS_BLENDER` is unset).
-Hoard Link resolves the family's vision model by default. In **Ajustes** you can supply a compatible chat API
+Set the figure, reference and photo folders in **Settings**. FBX and `.blend` references need the optional local
+converter. Set its executable path in **Settings**, or use `NIKIAS_BLENDER` (`BLENDER` if `NIKIAS_BLENDER` is unset).
+Hoard Link resolves the family's vision model by default. In **Settings** you can supply a compatible chat API
 endpoint and model. See [FAUSTUS.md](FAUSTUS.md#can) for integration settings.
 
 Install the `dev` extra with `.venv\Scripts\python -m pip install -e ".[dev]"` and run the tests with
@@ -160,7 +164,7 @@ Install the `dev` extra with `.venv\Scripts\python -m pip install -e ".[dev]"` a
   surface) is not a region: it is painted with the brush or comes from a model that fits.
 - Painted 3MF assigns colour slots per triangle. Choose the matching filament presets in the slicer using the
   exported palette. The separate solid-parts formats use a single-colour core and coloured outer skins.
-- The web search uses the figure's name and collection. Check the image under **Referencias** and remove it if it
+- The web search uses the figure's name and collection. Check the image under **References** and remove it if it
   shows the wrong character.
 - Vision-based colouring makes several requests to the model. Runtime varies with the number of regions,
   review rounds and the model's response times.

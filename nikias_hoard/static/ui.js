@@ -43,7 +43,7 @@ export async function api(path, opts = {}) {
   try {
     res = await fetch(path, init);
   } catch (err) {
-    throw new ApiError('No se puede contactar con el servidor.', '¿Sigue abierto Nikias\'s Hoard?', 'network');
+    throw new ApiError(tr('Nikias no responde.', 'Nikias does not answer.'), tr('Comprueba que sigue abierto.', 'Check that it is still running.'), 'network');
   }
   const text = await res.text();
   let data = {};
@@ -54,7 +54,7 @@ export async function api(path, opts = {}) {
 
 export function toast(text, kind = '', ms) {
   const box = $('toasts');
-  const node = el('div', { class: `toast ${kind}`, role: kind === 'err' ? 'alert' : 'status' }, text);
+  const node = el('div', { class: `h-suelto h-toast${kind === 'err' ? ' mal' : ''}`, role: kind === 'err' ? 'alert' : 'status' }, text);
   box.appendChild(node);
   while (box.children.length > 4) box.firstChild.remove();
   setTimeout(() => node.remove(), ms || (kind === 'err' ? 7000 : 3200));
@@ -63,7 +63,7 @@ export function toast(text, kind = '', ms) {
 export function fail(err) {
   console.warn(err);
   const msg = err && err.message ? err.message : String(err);
-  toast(err && err.hint ? `${msg} — ${err.hint}` : msg, 'err');
+  toast(err && err.hint ? `${msg} ${err.hint}` : msg, 'err');
 }
 
 // ------------------------------------------------------------------ dialogs
@@ -76,12 +76,12 @@ export function modal({ title, body, buttons = [{ label: tr('Cerrar', 'Close'), 
     const content = el('div', { class: 'dlg-body' });
     for (const n of [].concat(body || [])) if (n) content.append(n);
     form.append(content);
-    const actions = el('div', { class: 'dlg-actions' });
+    const actions = el('div', { class: 'dlg-pie' });
     for (const b of buttons) {
-      actions.append(el('button', { class: `btn ${b.kind || ''}`, value: b.value === null ? '__null' : String(b.value), type: 'submit' }, b.label));
+      actions.append(el('button', { class: `h-btn${{ primary: ' h-btn-1', 'danger-solid': ' h-btn-x h-lleno' }[b.kind] || ''}`, value: b.value === null ? '__null' : String(b.value), type: 'submit' }, b.label));
     }
     form.append(actions);
-    const dlg = el('dialog', { 'aria-labelledby': 'dialog-title', class: `dialog${wide ? ' wide' : ''}` }, form);
+    const dlg = el('dialog', { 'aria-labelledby': 'dialog-title', class: `h-suelto h-dialogo${wide ? ' ancho' : ''}` }, form);
     document.body.append(dlg);
     let result = null;
     form.addEventListener('submit', (ev) => {
@@ -105,12 +105,40 @@ export async function confirmBox(title, text, okLabel = tr('Aceptar', 'OK'), dan
 }
 
 export async function askText(title, label, value = '', okLabel = tr('Aceptar', 'OK')) {
-  const input = el('input', { type: 'text', name: 'v', value, maxlength: '120', required: true, autocomplete: 'off' });
+  const input = el('input', { type: 'text', name: 'v', class: 'h-campo', value, maxlength: '120', required: true, autocomplete: 'off' });
   const r = await modal({ title, body: el('label', { class: 'field' }, el('span', { text: label }), input),
     buttons: [{ label: tr('Cancelar', 'Cancel'), value: null }, { label: okLabel, value: 'ok', kind: 'primary' }],
     onOpen: () => { input.focus(); input.select(); },
-    validate: () => (input.value.trim() ? '' : 'Escribe un nombre.') });
+    validate: () => (input.value.trim() ? '' : tr('Escribe un nombre.', 'Type a name.')) });
   return r ? input.value.trim() : null;
+}
+
+// A menu under a button: rows are [text, what to do, a colour to show]; null is a line.
+export function menu(button, rows) {
+  document.querySelector('.h-menu.mio')?.remove();
+  const box = el('div', { class: 'h-suelto h-menu mio', role: 'menu' });
+  const done = () => { box.remove(); document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', key, true); };
+  const away = (ev) => { if (!box.contains(ev.target)) done(); };
+  const key = (ev) => {
+    const items = [...box.querySelectorAll('button')], at = items.indexOf(document.activeElement);
+    if (ev.key === 'Escape' || ev.key === 'Tab') { ev.preventDefault(); done(); button.focus(); }
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); items.at((at + (ev.key === 'ArrowDown' ? 1 : -1)) % items.length).focus(); }
+    ev.stopPropagation();
+  };
+  const real = rows.filter((row, i) => row || (i && i < rows.length - 1 && rows[i - 1]));
+  for (const row of real) {
+    if (!row) { box.append(el('hr')); continue; }
+    const chip = row[2] ? el('i', { class: 'mancha', 'data-look': 'data' }) : null;
+    if (chip) chip.style.background = row[2];
+    box.append(el('button', { class: 'h-fila', type: 'button', role: 'menuitem', onclick: () => { done(); row[1](); } }, chip, el('span', { class: 'h-crece' }, row[0])));
+  }
+  (button.closest('dialog') || document.body).append(box);
+  const at = button.getBoundingClientRect();
+  box.style.left = `${Math.max(8, Math.min(at.left, innerWidth - box.offsetWidth - 8))}px`;
+  box.style.top = `${at.bottom + box.offsetHeight + 12 > innerHeight ? Math.max(8, at.top - box.offsetHeight - 4) : at.bottom + 4}px`;
+  document.addEventListener('pointerdown', away, true);
+  document.addEventListener('keydown', key, true);
+  box.querySelector('button')?.focus();
 }
 
 // ------------------------------------------------------------------ formatting

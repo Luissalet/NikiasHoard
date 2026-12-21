@@ -3,191 +3,208 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1c141a">
+  <meta name="theme-color" content="#2a2a29">
   <title>Nikias's Hoard</title>
   <link rel="icon" href="/icon-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/hoard-theme.css">
   <link rel="stylesheet" href="/app.css">
+  <script>try { if (JSON.parse(localStorage.getItem('nikias.theme')) === 'light') document.documentElement.dataset.theme = 'light'; } catch { /* private mode */ }</script>
   <script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js"}}</script>
 </head>
-<body>
-  <header class="top">
-    <div class="brand">
-      <img src="/icon-192.png" alt="" class="brand-icon">
-      <span class="brand-name">Nikias's Hoard</span>
-    </div>
-    <div class="project-title" id="project-title"></div>
-    <button class="btn small mobile-jump" id="browse-jump" type="button" aria-controls="browser" hidden>Figuras y proyectos</button>
-    <button class="btn small mobile-jump" id="palette-jump" type="button" aria-controls="palette-card" hidden>Paleta</button>
-    <button class="btn small" id="related-jump" type="button" aria-controls="related-card" hidden>Relacionado</button>
-    <div class="job" id="job" hidden>
-      <span class="job-stage" id="job-stage"></span>
-      <span class="job-bar"><span id="job-fill"></span></span>
-      <button class="btn small" id="job-cancel" type="button">Cancelar</button>
-    </div>
-    <button class="btn small" id="btn-skills" title="Procedimientos de la biblioteca de skills que reciben los agentes que se conectan a esta app">Skills</button>
-    <button class="btn small" id="btn-settings" title="Carpetas, colores por figura y formatos de exportación">Ajustes</button>
+<body class="h">
+<div class="h-app" id="layout" data-sin="inspector">
+  <header class="h-barra h-arriba">
+    <i class="h-canal"></i><b class="marca">Nikias</b>
+    <span class="figura h-corta" id="project-title"></span>
+    <span class="h-crece"></span>
+    <span class="trabajo" id="job" hidden>
+      <span class="h-corta" id="job-stage"></span>
+      <span class="h-prog" id="job-fill"></span>
+      <button class="h-btn h-btn-0 h-btn-s" id="job-cancel" type="button" data-en="Cancel">Cancelar</button>
+    </span>
+    <button class="h-btn h-btn-0" id="related-jump" type="button" aria-controls="related-card" data-en="Related" hidden>Relacionado</button>
+    <button class="h-btn h-btn-0" id="btn-settings" type="button" data-en="Settings">Ajustes</button>
+    <button class="h-btn h-btn-0 h-btn-i" id="btn-more" type="button" aria-haspopup="menu" aria-label="Más" data-en-label="More"><svg class="h-ic" viewBox="0 0 16 16"><path d="M3.500 8h.1M8 8h.1M12.500 8h.1" stroke-width="2.200"/></svg></button>
   </header>
 
-  <main class="layout" id="layout">
-    <aside class="side left" id="browser">
-      <div class="tabs" role="tablist" aria-label="Figuras y proyectos">
-        <button class="tab active" data-tab="library" role="tab" id="tab-library" aria-selected="true" aria-controls="pane-library">Biblioteca</button>
-        <button class="tab" data-tab="projects" role="tab" id="tab-projects" aria-selected="false" aria-controls="pane-projects" tabindex="-1">Proyectos</button>
+  <aside class="h-lateral h-panel" id="browser">
+    <div class="h-seg" role="tablist" aria-label="Figuras y proyectos" data-en-label="Figures and projects">
+      <button data-tab="library" role="tab" id="tab-library" aria-selected="true" aria-controls="pane-library" data-en="Library">Biblioteca</button>
+      <button data-tab="projects" role="tab" id="tab-projects" aria-selected="false" aria-controls="pane-projects" tabindex="-1" data-en="Projects">Proyectos</button>
+    </div>
+    <div class="pane" id="pane-library" role="tabpanel" aria-labelledby="tab-library">
+      <div class="linea">
+        <input type="search" id="lib-search" class="h-campo" placeholder="Buscar figura" data-en-hint="Find a figure" aria-label="Buscar en la biblioteca" data-en-label="Search the library">
+        <button class="h-btn h-btn-0 h-btn-i" id="lib-refresh" type="button" aria-label="Volver a leer las carpetas" title="Volver a leer las carpetas" data-en-label="Read the folders again"><svg class="h-ic" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.500-3.500M13 2.500v3h-3"/></svg></button>
       </div>
-      <section id="batch-results" class="card" hidden>
-        <h2>Coloreado por lotes <small id="batch-name"></small></h2>
-        <span class="job-bar batch-bar"><span id="batch-fill"></span></span>
-        <p id="batch-progress" role="status"></p>
-        <div id="batch-items"></div>
-        <div class="row">
-          <button class="btn small primary" type="button" id="batch-review">Revisar</button>
-          <button class="btn small" type="button" id="batch-again" hidden>Reintentar las que fallaron</button>
-          <button class="btn small" type="button" id="batch-stop" hidden>Parar</button>
-          <button class="btn small" type="button" id="batch-close">Ocultar</button>
-        </div>
-      </section>
-      <div class="pane" id="pane-library" role="tabpanel" aria-labelledby="tab-library">
-        <div class="row">
-          <input type="search" id="lib-search" class="input" placeholder="Buscar una figura" aria-label="Buscar en la biblioteca">
-          <button class="btn small" id="lib-refresh" title="Volver a leer las carpetas">Releer</button>
-        </div>
-        <div class="row">
-          <button class="btn" type="button" id="family-import">Abrir archivo compartido</button>
-          <button class="btn" type="button" id="figure-import">Importar figura</button>
-          <input type="file" id="figure-file" accept=".stl,.3mf" hidden>
-          <button class="btn" type="button" id="batch-select" aria-pressed="false">Seleccionar figuras</button>
-        </div>
-        <select id="lib-group" class="input" aria-label="Colección"></select>
-        <div class="row" id="batch-toolbar" hidden>
-          <input type="number" id="batch-colors" class="input" min="2" max="16" aria-label="Colores por figura">
-          <input type="text" id="batch-wish" class="input" maxlength="500" placeholder="Indicación para todas (opcional)" aria-label="Indicación para todas (opcional)">
-          <button class="btn primary" type="button" id="batch-start" disabled>Colorear selección</button>
-          <button class="btn" type="button" id="batch-group">Colorear la colección entera</button>
-          <button class="btn" type="button" id="batch-open">Lotes anteriores</button>
-        </div>
-        <p id="library-status" class="hint" role="status" hidden></p>
-        <button id="library-retry" class="btn small" type="button" hidden>Reintentar</button>
-        <div id="lib-list" class="list"></div>
+      <select id="lib-group" class="h-sel" aria-label="Colección" data-en-label="Collection"></select>
+      <div class="lote" id="batch-toolbar" hidden>
+        <input type="text" id="batch-wish" class="h-campo" maxlength="500" placeholder="Indicación para todas" data-en-hint="Instruction for all of them" aria-label="Indicación para todas" data-en-label="Instruction for all of them">
+        <div class="linea"><button class="h-btn h-btn-1" type="button" id="batch-start" disabled data-en="Colour selection">Colorear selección</button>
+          <input type="number" id="batch-colors" class="h-campo corto" min="2" max="16" placeholder="4" aria-label="Colores por figura" title="Colores por figura" data-en-label="Colours per figure"></div>
+        <div class="linea"><button class="h-btn h-btn-s" type="button" id="batch-group" data-en="The whole collection">La colección entera</button>
+          <button class="h-btn h-btn-0 h-btn-s" type="button" id="batch-open" data-en="Batches">Lotes</button></div>
       </div>
-      <div class="pane" id="pane-projects" role="tabpanel" aria-labelledby="tab-projects" hidden>
-        <input type="search" class="input" id="project-search" placeholder="Buscar proyectos" aria-label="Buscar proyectos">
-        <p id="projects-status" class="hint" role="status" hidden></p>
-        <button id="projects-retry" class="btn small" type="button" hidden>Reintentar</button>
-        <div id="project-list" class="list"></div>
+      <p id="library-status" class="nota" role="status" hidden></p>
+      <button id="library-retry" class="h-btn h-btn-s" type="button" data-en="Retry" hidden>Reintentar</button>
+      <div id="lib-list" class="lista h-rueda"></div>
+    </div>
+    <div class="pane" id="pane-projects" role="tabpanel" aria-labelledby="tab-projects" hidden>
+      <input type="search" class="h-campo" id="project-search" placeholder="Buscar proyecto" data-en-hint="Find a project" aria-label="Buscar proyectos" data-en-label="Find projects">
+      <p id="projects-status" class="nota" role="status" hidden></p>
+      <button id="projects-retry" class="h-btn h-btn-s" type="button" data-en="Retry" hidden>Reintentar</button>
+      <div id="project-list" class="lista h-rueda"></div>
+    </div>
+    <section id="batch-results" class="lote-marcha" hidden>
+      <div class="linea"><b class="h-crece h-corta" id="batch-name"></b><button class="h-btn h-btn-0 h-btn-s" type="button" id="batch-close" data-en="Hide">Ocultar</button></div>
+      <div class="h-prog" id="batch-fill"></div>
+      <p id="batch-progress" class="nota" role="status"></p>
+      <div id="batch-items"></div>
+      <div class="linea">
+        <button class="h-btn h-btn-s" type="button" id="batch-review" data-en="Review">Revisar</button>
+        <button class="h-btn h-btn-s" type="button" id="batch-again" data-en="Retry the failed ones" hidden>Reintentar las que fallaron</button>
+        <button class="h-btn h-btn-0 h-btn-s" type="button" id="batch-stop" data-en="Stop" hidden>Parar</button>
       </div>
-    </aside>
-
-    <section class="center" id="studio" tabindex="-1" aria-labelledby="project-title">
-      <div class="address-message" id="address-message" tabindex="-1" hidden>
-        <h1 id="address-error"></h1>
-        <button class="btn" type="button" id="address-list">Ver proyectos</button>
-      </div>
-      <div class="viewbar">
-        <div class="seg" id="view-seg" role="group" aria-label="Qué se ve">
-          <button data-what="color" class="active" title="Los colores de la paleta">Color</button>
-          <button data-what="regions" title="Las regiones en las que está cortada la figura">Regiones</button>
-          <button data-what="clay" title="La figura sin color">Arcilla</button>
-          <button data-what="original" id="view-original" type="button" aria-pressed="false" hidden>Origen</button>
-        </div>
-        <div class="seg" id="tool-seg" role="group" aria-label="Herramienta">
-          <button data-tool="orbit" class="active" title="Girar la figura">Girar</button>
-          <button data-tool="region" title="Cubo por pieza: al pasar se ilumina la pieza y un clic la pinta entera con el color activo. Arrastrar sigue girando la figura. Mayús + clic pinta solo la mancha">Pieza</button>
-          <button data-tool="patch" title="Cubo por mancha: un clic pinta la mancha de un solo color que tocas. Mayús + clic pinta la pieza entera">Mancha</button>
-          <button data-tool="brush" title="Arrastra: pinta bajo el cursor">Pincel</button>
-        </div>
-        <label class="tools" id="brush-box" hidden><span class="viewinfo">Pincel</span><input type="range" id="brush-size" min="0.3" max="12" step="0.1" value="2" title="Tamaño del pincel, en % del tamaño de la figura"><span class="viewinfo" id="brush-mm">2 %</span></label>
-        <button class="btn small" id="btn-undo" disabled title="Deshacer el último cambio de color">Deshacer</button>
-        <span class="viewinfo" id="view-info"></span>
-        <span class="spacer"></span>
-        <button class="btn primary" id="btn-color" disabled title="Colorea desde las referencias: pasa el color de un modelo que encaje con la figura o, si no lo hay, lo decide el modelo de visión">Colorear</button>
-        <button class="btn" id="btn-color-ai" disabled title="El modelo de visión lee las referencias, elige la paleta, reparte los colores por regiones y revisa su resultado">Colorear con IA</button>
-        <button class="btn" id="btn-clean" disabled title="Endereza los bordes entre colores y absorbe las manchas demasiado pequeñas para imprimirse">Limpiar</button>
-        <button class="btn" id="btn-compare" disabled>Comparar antes y después</button>
-        <button class="btn" id="btn-export" disabled title="Escribe los 3MF ya pintados junto a la figura">Exportar</button>
-      </div>
-      <div class="viewport" id="viewport">
-        <div class="empty" id="empty">
-          <h1>Elige una figura de la biblioteca</h1>
-          <p>Nikias reparte unos pocos colores por la figura a partir de un modelo con texturas, de imágenes de referencia o de lo que decida el modelo de visión, y la deja en un 3MF que el laminador abre ya pintado.</p>
-        </div>
-        <div class="loading" id="loading" role="status" hidden>Cargando la figura…</div>
-      </div>
-      <div class="resultbar" id="resultbar"></div>
-      <div class="project-actions" id="project-actions" hidden>
-        <span class="family-origin" id="family-origin" hidden></span>
-        <span class="family-origin" id="variant-origin" hidden></span>
-        <button class="btn small" id="variant-create" type="button">Crear variante</button>
-        <button class="btn small" id="variant-catalogue" type="button">Catalogar modelo</button>
-        <button class="btn small" id="variant-plan" type="button">Planificar impresión</button>
-        <div id="variant-destinations" class="variant-destinations" hidden></div>
-        <button class="btn small" id="copy-address" type="button">Copiar dirección</button>
-        <button class="btn small" id="memory-publish" type="button">Guardar en memoria central</button>
-      </div>
-      <details class="export-history" id="print-parts" hidden>
-        <summary>Piezas de impresión</summary>
-        <ol id="print-parts-list"></ol>
-      </details>
-      <details class="export-history" id="export-history" hidden>
-        <summary>Exportaciones</summary>
-        <ol id="export-list"></ol>
-      </details>
-      <section id="related-card" tabindex="-1" hidden>
-        <hoard-related id="related" limit="6"></hoard-related>
-      </section>
     </section>
+    <div class="pie">
+      <button class="h-btn" type="button" id="figure-import" data-en="Open file">Abrir archivo</button>
+      <input type="file" id="figure-file" accept=".stl,.3mf,.glb,.obj" hidden>
+      <button class="h-btn h-btn-0" type="button" id="batch-select" aria-pressed="false" data-en="Choose several">Elegir varias</button>
+      <span class="h-crece"></span>
+      <button class="h-btn h-btn-0 h-btn-i" type="button" id="open-more" aria-haspopup="menu" aria-label="Más" data-en-label="More"><svg class="h-ic" viewBox="0 0 16 16"><path d="M3.500 8h.1M8 8h.1M12.500 8h.1" stroke-width="2.200"/></svg></button>
+    </div>
+  </aside>
 
-    <aside class="side right" id="right" hidden>
-      <section class="card" id="palette-card" tabindex="-1">
-        <h2>Paleta <small id="pal-count"></small></h2>
-        <div id="pal-list" class="swatches"></div>
-        <div class="palbar">
-          <button class="btn small" id="pal-copy" type="button">Usar otra paleta</button>
-          <button class="btn small" id="pal-add" title="Añadir un color a la paleta">Añadir color</button>
-          <label class="tools"><span class="viewinfo">Colores</span><input type="number" id="pal-n" class="input" min="1" max="16" step="1" title="Deja la paleta en este número de colores"></label>
+  <main class="h-centro" id="studio" tabindex="-1">
+    <div class="h-herr" id="tools" hidden>
+      <div class="h-seg" id="view-seg" role="group" aria-label="Qué se ve" data-en-label="What is shown">
+        <button data-what="color" type="button" aria-pressed="true" data-en="Colour">Color</button>
+        <button data-what="regions" type="button" aria-pressed="false" data-en="Parts">Piezas</button>
+        <button data-what="clay" type="button" aria-pressed="false" data-en="Clay">Arcilla</button>
+        <button data-what="original" id="view-original" type="button" aria-pressed="false" data-en="Origin" hidden>Origen</button>
+      </div>
+      <span class="h-crece"></span>
+      <button class="h-btn h-btn-0 h-btn-i" id="btn-undo" type="button" disabled aria-label="Deshacer" title="Deshacer" data-en-label="Undo"><svg class="h-ic" viewBox="0 0 16 16"><path d="M5.500 3 2.500 6l3 3M2.500 6h7a3.500 3.500 0 0 1 0 7H6"/></svg></button>
+      <button class="h-btn h-btn-0" id="btn-clean" type="button" disabled title="Endereza los bordes entre colores y quita las manchas que no se podrían imprimir" data-en="Clean up" data-en-title="Straightens colour borders and removes patches too small to print">Limpiar</button>
+      <button class="h-btn h-btn-0" id="btn-compare" type="button" disabled data-en="Compare">Comparar</button>
+      <button class="h-btn" id="btn-color" type="button" disabled data-en="Colour">Colorear</button>
+      <button class="h-btn" id="btn-export" type="button" disabled data-en="Export">Exportar</button>
+    </div>
+    <div class="visor" id="viewport" data-look="content">
+      <svg id="sizes" aria-hidden="true"></svg>
+      <div class="arriba-izq">
+        <div class="h-seg" id="review-switch" role="group" aria-label="Color que se ve" data-en-label="Colours shown" hidden>
+          <button type="button" data-show="now" aria-pressed="false" data-en="Now">Ahora</button>
+          <button type="button" data-show="proposal" aria-pressed="true" data-en="Proposed">Propuesta</button>
         </div>
-      </section>
-      <details class="card" id="versions">
-        <summary>Versiones del coloreado</summary>
-        <form class="row" id="version-form">
-          <input type="text" class="input" id="version-name" placeholder="Nombre de la versión" maxlength="120">
-          <button type="submit" class="btn small">Guardar versión</button>
-        </form>
-        <div id="version-items"></div>
-        <p id="version-comparison" role="status"></p>
-        <button type="button" class="btn small" id="btn-bench">Banco de coloreado</button>
-      </details>
-      <section class="card">
-        <h2>Referencias <small id="ref-count"></small></h2>
-        <div id="ref-list" class="refs"></div>
-        <div class="drop" id="ref-drop">Suelta o pega aquí imágenes de referencia</div>
-        <div class="palbar">
-          <button class="btn small" id="ref-web" title="Busca en internet una imagen del personaje por el nombre de la figura y su colección">Buscar imagen del personaje</button>
-          <button class="btn small" id="ref-find" title="Busca en tus carpetas de referencias modelos e imágenes con el nombre de la figura">Buscar por nombre</button>
-          <button class="btn small" id="ref-path" title="Añade un modelo con texturas, una imagen o una carpeta por su ruta">Añadir por ruta</button>
-          <button class="btn small" id="ref-family" type="button">Añadir archivo compartido</button>
-          <button class="btn small" id="ref-file">Subir imagen</button>
-          <input type="file" id="ref-input" accept="image/*" multiple hidden>
+      </div>
+      <div class="arriba-der" id="view-tools" hidden>
+        <button class="h-btn h-btn-0" id="btn-sizes" type="button" aria-pressed="false" data-en="Sizes">Cotas</button>
+        <div class="h-seg" id="angles" role="group" aria-label="Desde dónde" data-en-label="From where">
+          <button type="button" data-angle="iso" data-en="Three quarters">Tres cuartos</button><button type="button" data-angle="front" data-en="Front">Frente</button>
+          <button type="button" data-angle="left" data-en="Side">Lado</button><button type="button" data-angle="back" data-en="Back">Espalda</button>
         </div>
-      </section>
-      <section class="card">
-        <h2>Regiones <small id="reg-count"></small></h2>
-        <ul class="received-regions" id="received-regions"></ul>
-        <label class="field"><span>Detalle del corte</span>
-          <select id="reg-detail" class="input">
-            <option value="1">1 · partes grandes</option><option value="2">2</option><option value="3">3 · medio</option><option value="4">4</option><option value="5">5 · cada línea grabada</option>
-          </select></label>
-      </section>
-      <section class="card" id="director-card" hidden>
-        <h2>Lo que decidió el modelo <small id="director-model"></small></h2>
-        <div id="director-log" class="dlog"></div>
-      </section>
-    </aside>
+      </div>
+      <div class="h-flot h-suelto pinta" id="paint-bar" role="toolbar" aria-label="Pintar" data-en-label="Paint" hidden>
+        <div class="h-seg" id="tool-seg" role="group" aria-label="Herramienta" data-en-label="Tool">
+          <button data-tool="orbit" type="button" aria-pressed="true" title="Girar (G)" data-en="Orbit" data-en-title="Orbit (G)">Girar</button>
+          <button data-tool="region" type="button" aria-pressed="false" title="Pintar la pieza entera (R)" data-en="Part" data-en-title="Paint the whole part (R)">Pieza</button>
+          <button data-tool="patch" type="button" aria-pressed="false" title="Pintar la mancha de un color (M)" data-en="Patch" data-en-title="Paint the patch of one colour (M)">Mancha</button>
+          <button data-tool="brush" type="button" aria-pressed="false" title="Pincel (P)" data-en="Brush" data-en-title="Brush (P)">Pincel</button>
+        </div>
+        <label id="brush-box" hidden><input type="range" class="h-des" id="brush-size" min="0.3" max="12" step="0.1" value="2" aria-label="Tamaño del pincel" data-en-label="Brush size"><span id="brush-mm"></span></label>
+        <div id="inks" role="radiogroup" aria-label="Color con el que se pinta" data-en-label="Colour to paint with" data-look="data"></div>
+      </div>
+      <div class="h-vacio" id="empty">
+        <div class="h-cosas" id="shelf" hidden></div>
+        <b id="empty-title" data-en="No figure open">Ninguna figura abierta</b>
+        <button class="h-btn" type="button" id="empty-open" data-en="Open an STL, 3MF, GLB or OBJ">Abrir un STL, 3MF, GLB u OBJ</button>
+      </div>
+      <div class="h-vacio" id="address-message" tabindex="-1" hidden>
+        <b id="address-error"></b>
+        <button class="h-btn" type="button" id="address-list" data-en="Browse projects">Ver proyectos</button>
+      </div>
+      <div class="h-suelto h-toast cargando" id="loading" role="status" hidden></div>
+    </div>
   </main>
-  <div id="arrival-status" class="sr-only" role="status" aria-atomic="true"></div>
-  <div id="toasts" class="toasts"></div>
-  <script type="module" src="/api/family/related.js"></script>
-  <script type="module" src="/app.js"></script>
+
+  <aside class="h-inspector h-panel" id="right">
+    <div class="h-tabs" id="right-tabs" role="tablist" aria-label="Figura abierta" data-en-label="Open figure">
+      <button role="tab" id="tab-review" type="button" data-side="review" aria-controls="side-review" aria-selected="false" hidden>Cambios</button>
+      <button role="tab" id="tab-palette" type="button" data-side="palette" aria-controls="side-palette" aria-selected="true" data-en="Palette">Paleta</button>
+      <button role="tab" id="tab-refs" type="button" data-side="refs" aria-controls="side-refs" aria-selected="false" data-en="References">Referencias</button>
+      <button role="tab" id="tab-figure" type="button" data-side="figure" aria-controls="side-figure" aria-selected="false" data-en="Figure">Figura</button>
+    </div>
+    <section class="h-rueda lado" id="side-review" role="tabpanel" aria-labelledby="tab-review" hidden>
+      <div id="review-head"></div>
+      <div id="review-list" role="listbox" aria-label="Cambios propuestos" data-en-label="Proposed changes"></div>
+    </section>
+    <section class="h-rueda lado" id="side-palette" role="tabpanel" aria-labelledby="tab-palette">
+      <div id="palette-card" tabindex="-1">
+        <div id="pal-list"></div>
+        <div class="linea botones">
+          <button class="h-btn h-btn-s" id="pal-add" type="button" data-en="Add colour">Añadir color</button>
+          <button class="h-btn h-btn-0 h-btn-s" id="pal-copy" type="button" data-en="Another palette" title="Usar la paleta de otro proyecto" data-en-title="Use the palette of another project">Otra paleta</button>
+          <span class="h-crece"></span>
+          <label class="corto-dato"><span data-en="Colours">Colores</span><input type="number" id="pal-n" class="h-campo corto" min="1" max="16" step="1"></label>
+        </div>
+      </div>
+      <div class="titulo"><b data-en="Parts">Piezas</b><small id="reg-count"></small><span class="h-crece"></span>
+        <label class="corto-dato"><span data-en="Cut">Corte</span><input type="range" class="h-des" id="reg-detail" min="1" max="5" step="1" aria-label="Detalle del corte: de partes grandes a cada línea grabada" data-en-label="How finely it is cut: from large parts to every engraved line"></label></div>
+      <div id="reg-list"></div>
+    </section>
+    <section class="h-rueda lado" id="side-refs" role="tabpanel" aria-labelledby="tab-refs" hidden>
+      <div id="ref-list" class="refs"></div>
+      <div class="suelta" id="ref-drop" data-en="Drop or paste pictures here">Suelta o pega aquí imágenes</div>
+      <div class="linea botones">
+        <button class="h-btn h-btn-s" id="ref-file" type="button" data-en="Choose picture">Elegir imagen</button>
+        <button class="h-btn h-btn-s" id="ref-web" type="button" data-en="Look for the character online">Buscar el personaje en internet</button>
+        <button class="h-btn h-btn-0 h-btn-s" id="ref-find" type="button" data-en="In my folders">En mis carpetas</button>
+        <button class="h-btn h-btn-0 h-btn-s" id="ref-path" type="button" data-en="By path">Por ruta</button>
+        <button class="h-btn h-btn-0 h-btn-s" id="ref-family" type="button" data-en="From a project">De un proyecto</button>
+        <input type="file" id="ref-input" accept="image/*" multiple hidden>
+      </div>
+      <div id="director-card" hidden>
+        <div class="titulo"><b data-en="What the model decided">Lo que decidió el modelo</b><small id="director-model"></small></div>
+        <div id="director-log"></div>
+      </div>
+    </section>
+    <section class="h-rueda lado" id="side-figure" role="tabpanel" aria-labelledby="tab-figure" hidden>
+      <div id="facts"></div>
+      <div class="linea botones" id="project-actions">
+        <button class="h-btn h-btn-s" id="variant-create" type="button" data-en="Create variant">Crear variante</button>
+        <button class="h-btn h-btn-s" id="variant-plan" type="button" data-en="Plan printing">Planificar impresión</button>
+        <button class="h-btn h-btn-0 h-btn-s" id="variant-catalogue" type="button" data-en="Catalogue model">Catalogar modelo</button>
+        <button class="h-btn h-btn-0 h-btn-s" id="copy-address" type="button" data-en="Copy address">Copiar dirección</button>
+        <button class="h-btn h-btn-0 h-btn-s" id="memory-publish" type="button" data-en="Save to central memory">Guardar en la memoria central</button>
+      </div>
+      <p class="nota" id="family-origin" hidden></p>
+      <p class="nota" id="variant-origin" hidden></p>
+      <div class="nota" id="variant-destinations" hidden></div>
+      <div class="titulo"><b data-en="Colouring versions">Versiones del coloreado</b><span class="h-crece"></span><button type="button" class="h-btn h-btn-0 h-btn-s" id="btn-bench" data-en="Bench">Banco</button></div>
+      <form class="linea" id="version-form">
+        <input type="text" class="h-campo" id="version-name" placeholder="Nombre de la versión" data-en-hint="Name of the version" aria-label="Nombre de la versión" data-en-label="Name of the version" maxlength="120">
+        <button type="submit" class="h-btn" data-en="Save">Guardar</button>
+      </form>
+      <div id="version-items"></div>
+      <p class="nota" id="version-comparison" role="status"></p>
+      <div id="export-history" hidden><div class="titulo"><b data-en="Exports">Exportaciones</b></div><ol id="export-list"></ol></div>
+      <div id="print-parts" hidden><div class="titulo"><b data-en="Print parts">Piezas de impresión</b></div><ol id="print-parts-list"></ol></div>
+      <div id="related-card" tabindex="-1" hidden><hoard-related id="related" limit="6"></hoard-related></div>
+    </section>
+  </aside>
+
+  <footer class="h-estado h-barra h-abajo" id="resultbar"></footer>
+  <nav class="destinos" id="places" aria-label="Partes" data-en-label="Places">
+    <button type="button" data-ve="lateral" data-en="Figures">Figuras</button><button type="button" data-ve="" aria-pressed="true" data-en="View">Ver</button>
+    <button type="button" data-ve="inspector" data-side="palette" data-en="Palette">Paleta</button><button type="button" data-ve="inspector" data-side="figure" data-en="Details">Ficha</button>
+  </nav>
+</div>
+<div id="arrival-status" class="oculto" role="status" aria-atomic="true"></div>
+<div id="toasts"></div>
+<script type="module" src="/api/family/related.js"></script>
+<script type="module" src="/api/family/proposals.js"></script>
+<script type="module" src="/app.js"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from .. import family_actions, mesh_delivery
+from .. import branch, family_actions, mesh_delivery, thumbs
 from ..agent_tools import TOOLS_BY_NAME
 from ..errors import NikiasError
 from .deps import services, tool
@@ -54,6 +54,34 @@ def status(request: Request):
 @router.get("/api/library/photo")
 def photo(request: Request, name: str):
     return Response(services(request).photo(name), media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
+
+@router.get("/api/library/thumb.png")
+def library_thumb(request: Request, id: str):
+    return FileResponse(thumbs.figure(services(request), id), media_type="image/png", headers={"Cache-Control": "max-age=3600"})
+
+
+@router.get("/api/projects/{pid}/thumb.png")
+def project_thumb(request: Request, pid: str):
+    """The address carries the date of the last change, so a copy kept by the browser is always the right one."""
+    return FileResponse(thumbs.project(services(request), pid), media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+
+
+@router.get("/api/projects/{pid}/branch")
+def proposed(request: Request, pid: str):
+    """The palette as what is still to be decided would leave it."""
+    ahead = _ahead(request, pid)
+    return {"palette": [{"id": c.get("id"), "hex": c["hex"], "name": c.get("name", "")} for c in ahead.store.get(pid)["palette"]]}
+
+
+@router.get("/api/projects/{pid}/faces/branch.bin")
+def proposed_faces(request: Request, pid: str):
+    return Response(_ahead(request, pid).face_data(pid, "labels"), media_type="application/octet-stream", headers=NO_CACHE)
+
+
+def _ahead(request: Request, pid: str) -> "branch.Branch":
+    svc = services(request)
+    return branch.with_pending(svc, svc.proposals, pid, all_waiting=True)
 
 
 @router.post("/api/projects/import")

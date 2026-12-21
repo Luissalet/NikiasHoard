@@ -8,7 +8,7 @@ import threading
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
-from . import print_setup
+from . import print_setup, thumbs
 from .config import REPO_ROOT
 from .engine import light, mesh as meshes
 from .errors import NikiasError
@@ -57,6 +57,9 @@ class Shelf:
 
     def things(self, query: fm.Query) -> list[dict[str, Any]]:
         svc = self.services()
+        figures = self._figures(svc, query) if query.wants("figure") and (query.kinds or query.text) else []
+        if not query.wants("project"):
+            return figures
         root = svc.store.root
         if query.id:
             folders = [root / query.id] if query.id.isalnum() else []
@@ -71,7 +74,23 @@ class Shelf:
             group = str((p.get("source") or {}).get("group") or "")
             out.append(fm.thing("project", p["id"], p["name"], updated=p.get("updated"), created=p.get("created"), revision=revision(svc, p),
                                 summary=", ".join(filter(None, [group.replace("/", ", "), _facts(p)]))))
-        return out
+        return out + figures
+
+    @staticmethod
+    def _figures(svc: "Services", query: fm.Query) -> list[dict[str, Any]]:
+        """The files of the library that nobody has opened yet; the others are already here as projects."""
+        words = query.text.lower().split()
+        rows = []
+        for entry in svc.library()["entries"]:
+            ident = entry["uri"].rsplit("/", 1)[-1]
+            if ident != query.id if query.id else entry["project_id"]:
+                continue
+            if words and not all(w in f"{entry['name']} {entry['group']}".lower() for w in words):
+                continue
+            rows.append(fm.thing("figure", ident, entry["name"], summary=entry["group"].replace("/", ", "), revision=f"{entry['size_mb']}"))
+            if len(rows) >= 500:
+                break
+        return rows
 
     def _folder(self, svc: "Services", project: dict[str, Any]) -> Path:
         """Where the copies of this revision are kept; those of earlier ones go."""
@@ -101,6 +120,14 @@ class Shelf:
 
     def preview(self, ref: fm.Ref) -> Any:
         svc = self.services()
+        if ref.kind == "figure":
+            try:
+                entry = svc.library_figure(ref.id)
+                picture = thumbs.figure(svc, ref.id, 700)
+            except NikiasError:
+                return None
+            return [fm.mesh(entry["path"], image=picture), fm.facts([(("Colección", "Collection"), entry["group"].replace("/", ", ")), (("Archivo", "File"), Path(entry["path"]).name),
+                                                 (("Tamaño", "Size"), f"{entry['size_mb']} MB")])]
         try:
             project = svc.project(ref.id)
         except NikiasError:
@@ -120,6 +147,13 @@ class Shelf:
 
     def material(self, ref: fm.Ref, type: str) -> Any:
         svc = self.services()
+        if ref.kind == "figure":
+            try:
+                entry = svc.library_figure(ref.id)
+                path = thumbs.figure(svc, ref.id, 700) if type == "image/png" else Path(entry["path"])
+            except NikiasError:
+                return None
+            return fm.file(path, type, name=entry["name"] + path.suffix, title=entry["name"])
         try:
             project = svc.store.get(ref.id)
         except NikiasError:

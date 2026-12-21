@@ -112,6 +112,18 @@
             "image/png",
             "style/json"
           ]
+        },
+        {
+          "kind": "figure",
+          "type": "mesh",
+          "label": {
+            "es": "Figura de la biblioteca",
+            "en": "Library figure"
+          },
+          "formats": [
+            "mesh/stl",
+            "image/png"
+          ]
         }
       ],
       "accepts": [

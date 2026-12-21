@@ -170,6 +170,20 @@ def load_stl(path: Path, weld_tol: Optional[float] = None, *, preserve_faces: bo
     return from_triangles(tri, path.stem, weld_tol)
 
 
+def load_soup(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """The loose triangles of an STL, without joining them: enough to draw it, in a fraction of the time."""
+    path = Path(path)
+    size = path.stat().st_size
+    if not _is_binary_stl(path, size):
+        mesh = load_stl(path)
+        return mesh.P, mesh.F
+    raw = np.fromfile(path, dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), count=(size - 84) // 50, offset=84)
+    points = raw["v"].reshape(-1, 3).astype(np.float64)
+    if not len(points) or not np.isfinite(points).all():
+        raise ValueError("the STL has no usable triangles")
+    return points, np.arange(len(points), dtype=np.int64).reshape(-1, 3)
+
+
 def from_triangles(tri: np.ndarray, name: str = "", weld_tol: Optional[float] = None) -> Mesh:
     tri = np.asarray(tri, np.float64).reshape(-1, 3, 3)
     tri = tri[np.isfinite(tri).all(axis=(1, 2))]

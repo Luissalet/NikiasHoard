@@ -432,7 +432,8 @@ class Services:
             fh.write(mesh.F.astype("<u4").tobytes())
 
     def project(self, pid: str) -> dict[str, Any]:
-        project = self.store.get(pid)
+        from .branch import with_ids
+        project = with_ids(self, pid)
         fig = self._figure(pid)
         k = len(project["palette"])
         painted = fig.labels != UNSET

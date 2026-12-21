@@ -19,13 +19,14 @@ se miden en proporción a la figura.
   buscar por nombre o filtrar por colección. Omite las carpetas `Multicolor` y muestra la foto si hay una con el mismo nombre en las carpetas de fotos. Con los sufijos
   predeterminados, `<figura> flat.stl` y `<figura> pivot.stl` son variantes. `<figura> base.stl` y las demás piezas
   que reconoce como sueltas aparecen dentro de su figura principal.
-- **Importación y lotes.** Importa un STL o un 3MF pintado y conserva su paleta y pintura. Pon en cola una selección o una colección entera, que sigue aunque reinicies la app, revisa cada resultado en una rejilla con sus cuatro lados, acéptalo, corrígelo a mano o repítelo con otra indicación y exporta juntas las aceptadas.
+- **Abrir y lotes.** Suelta en el estudio un STL, un 3MF pintado, un GLB o un OBJ y conserva su paleta y pintura. Pon en cola una selección o una colección entera, que sigue aunque reinicies la app, revisa cada resultado en una rejilla con sus cuatro lados, acéptalo, corrígelo a mano o repítelo con otra indicación y exporta juntas las aceptadas.
 - **Impresión.** Indica la altura a la que se imprime la figura y sus piezas sueltas (peana, gafas), cada una en un color de la paleta: van en el mismo 3MF, junto a la figura. Los tamaños se muestran entonces en milímetros de la figura impresa.
 - **Bordes alisados.** En mallas gruesas, la exportación corta los triángulos del borde entre dos colores para que la línea salga suave sin mover la superficie.
 - **Proyectar una imagen.** Nikias busca la vista de la figura cuya silueta coincide con una imagen de referencia recortada, la enseña y pinta las caras que se ven desde ese lado: manchas, logotipos u ojos que no siguen ningún pliegue.
 - **Banco.** Las versiones coloreadas a mano miden al modelo de visión: qué parte de la superficie acierta, figura a figura.
 - **Proyecto.** Al abrir una figura, Nikias suelda sus triángulos, la mide y la corta en regiones. Guarda el proyecto
   por separado y vuelve a abrirlo al elegir el mismo STL. Admite hasta seis millones de triángulos después del soldado. Busca proyectos por nombre o colección y vuelve a abrir una variante desde los resultados.
+- **Coloreado para revisar pieza a pieza.** Lo que un agente o el modelo de visión propone para una figura espera sobre la propia figura: alterna entre los colores que tiene y los propuestos, recorre las piezas que cambian con el color de antes y el nuevo al lado de cada una, y conserva o descarta una a una o todas juntas. No se pinta nada hasta que lo conservas, y se puede deshacer.
 - **Regiones**: una figura fundida no tiene materiales, pero donde se juntan dos partes (una manga con un brazo, un
   guante con su puño, una línea grabada) la superficie se pliega hacia dentro. Esos pliegues separan las regiones.
   Un contorno grabado casi nunca cierra del todo (se desvanece al tocar otro), así que los pliegues se ensanchan hasta
@@ -36,12 +37,12 @@ se miden en proporción a la figura.
 - **Color desde un modelo con texturas.** Añade un OBJ, GLB, glTF o DAE. Las referencias FBX y `.blend` usan un conversor local que conserva la pose guardada. Nikias alinea el modelo con la figura y mide el encaje. Toma muestras de color
   de la textura cerca de cada triángulo, las reduce a la paleta de impresión e indica si la paleta cubre los
   colores dominantes de la referencia. **Colorear** usa la transferencia directa cuando un modelo encaja y recurre
-  al modelo de visión en los demás casos. El botón se activa al añadir una referencia.
-- **Referencias del personaje.** Suelta, pega o sube imágenes. **Buscar por nombre** encuentra modelos e imágenes
-  en tus carpetas de referencias. **Añadir por ruta** admite un modelo, una imagen o una carpeta. **Buscar imagen del personaje** busca en internet
+  al modelo de visión en los demás casos. El botón se activa al añadir una referencia o con un modelo de visión en marcha.
+- **Referencias del personaje.** Suelta, pega o sube imágenes. **En mis carpetas** encuentra modelos e imágenes
+  en tus carpetas de referencias. **Por ruta** admite un modelo, una imagen o una carpeta. **Buscar el personaje en internet** busca
   por el nombre y la colección de la figura. Según la colección, usa ilustraciones oficiales, la imagen principal
   de la wiki de la colección o una enciclopedia. El proyecto conserva la URL de origen y puedes quitar la
-  referencia. **Colorear con IA** admite indicaciones opcionales y puede empezar sin referencias cuando hay un
+  referencia. **Colorear** puede usar las referencias o el modelo de visión, admite indicaciones y puede empezar sin referencias cuando hay un
   modelo de visión disponible. Si la búsqueda está activada en **Ajustes**, intenta encontrar una imagen en internet.
   Extrae una paleta a partir de una imagen y reasigna al color más parecido la pintura existente.
 - **Color dirigido por el modelo de visión**: el modelo mira las referencias, elige la paleta, escribe qué color lleva
@@ -67,7 +68,7 @@ se miden en proporción a la figura.
 - **Limpieza.** Nikias suaviza los bordes y funde las manchas pequeñas con el color con el que comparten el borde
   más largo. El umbral de superficie predeterminado es el cuadrado del 1,2 % de la diagonal de la figura. La paleta
   muestra la proporción de superficie y el número de manchas de cada color.
-- **Vistas.** La vista 3D muestra colores, regiones o arcilla. La herramienta `figure_look` también puede generar
+- **Vistas.** La vista 3D muestra colores, regiones o arcilla, se coloca en cuatro lados fijos y dibuja las cotas de la figura impresa en milímetros. La herramienta `figure_look` también puede generar
   imágenes desde vistas fijas o de un detalle, comparar arcilla y color, mostrar los colores anteriores a la reducción
   de paleta o mostrar las referencias.
 - **Exportación.** Genera un 3MF pintado (`bambu` o `prusa`), un 3MF pintado para laminar con perfiles externos
@@ -121,12 +122,13 @@ El bloque `x-knowledge` del manifiesto dice a la memoria central de la familia q
 | Banco | `bench_list`, `bench_set`, `bench_run`, `bench_result` |
 | Versiones y paletas | `version_list`, `version_save`, `version_compare`, `version_restore`, `palette_copy` |
 | Familia | `family_import`, `family_send_export`, `publish_to_memory` |
-| Paleta y pintura | `palette_set`, `paint`, `paint_undo`, `clean` |
+| Paleta y pintura | `palette_set`, `palette_apply`, `paint`, `paint_undo`, `clean` |
+| Propuestas | `proposal_add`, `proposal_decide`, `proposal_get`, `proposal_list`, `proposal_open`, `proposal_ready`, `proposal_undo` |
 | Vistas y archivos | `figure_look`, `result_export` |
 | Ajustes | `settings_get`, `settings_set` |
 | Skills, cuando están disponibles en la estantería | `skills_list`, `skill_read`, `skills_refresh`, `skills_library`, `skills_assign` |
 
-El botón **Skills** abre la estantería de procedimientos de la aplicación, que vienen de la biblioteca de la familia.
+**Procedimientos para agentes**, en el menú ⋯, abre la estantería de procedimientos de la aplicación, que vienen de la biblioteca de la familia.
 Los agentes pueden leer los procedimientos disponibles por MCP, también como prompts. El icono de Faustus abre
 el panel compartido del asistente cuando está activado.
 
@@ -147,7 +149,7 @@ python -m venv .venv
 
 Abre http://127.0.0.1:5252 por defecto. Si el puerto preferido está ocupado, usa la URL que aparece al arrancar.
 Configura el puerto con `--port` o `NIKIAS_PORT` y cambia la carpeta de datos `data/` con `--data-dir` o
-`NIKIAS_DATA_DIR`. Usa `--browser` para abrir el estudio al arrancar. La interfaz del estudio está en castellano.
+`NIKIAS_DATA_DIR`. Usa `--browser` para abrir el estudio al arrancar. El estudio está en castellano y en inglés.
 
 Indica las carpetas de figuras, referencias y fotos en **Ajustes**. Las referencias FBX y `.blend` necesitan el
 conversor local opcional. Indica la ruta de su ejecutable en **Ajustes** o usa `NIKIAS_BLENDER` (`BLENDER`

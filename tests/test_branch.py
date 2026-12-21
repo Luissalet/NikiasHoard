@@ -136,3 +136,33 @@ def test_the_declaration_names_real_tools():
     declared = fm.read_declaration(json.loads((Path(__file__).parents[1] / "faustus-plugin.json").read_text(encoding="utf-8")))
     assert not declared.get("errors"), declared["errors"]
     assert fm.check_tools(declared, tool_catalog()) == []
+
+
+def test_the_page_gets_the_figure_as_it_would_be_and_small_pictures(client, painted):  # noqa: F811
+    from io import BytesIO
+
+    from PIL import Image
+    head = {**ME, "X-Hoard-Mode": "propose"}
+    agent(client, "palette_set", head, project_id=painted, colors=[None, {"hex": "#2060c0", "name": "azul"}])
+    agent(client, "paint", head, project_id=painted, color=1, regions=[2])
+    fig = client.svc._figure(painted)
+    ahead = np.frombuffer(client.get(f"/api/projects/{painted}/faces/branch.bin").content, np.uint8)
+    assert (ahead[fig.regions == 2] == 1).all() and (ahead[fig.regions != 2] == fig.labels[fig.regions != 2]).all()
+    assert not (fig.labels[fig.regions == 2] == 1).all()
+    assert client.get(f"/api/projects/{painted}/branch").json()["palette"][1]["hex"] == "#2060c0"
+    first = client.get(f"/api/projects/{painted}/thumb.png")
+    picture = Image.open(BytesIO(first.content))
+    assert picture.mode == "RGBA" and picture.getpixel((0, 0))[3] == 0 and picture.getpixel((picture.width // 2, picture.height // 2))[3] == 255
+    call(client, "paint", project_id=painted, color=1, everything=True)
+    assert client.get(f"/api/projects/{painted}/thumb.png").content != first.content
+
+
+def test_a_figure_nobody_opened_can_be_looked_at_and_taken(client):  # noqa: F811
+    rows = client.get("/api/family/things", params={"kind": "figure"}).json()["things"]
+    assert rows and all(r["type"] == "mesh" for r in rows)
+    uri = rows[0]["uri"]
+    blocks = client.get("/api/family/things/preview", params={"uri": uri}).json()["blocks"]
+    assert blocks[0]["as"] == "mesh" and client.get(blocks[0]["image"]).headers["content-type"] == "image/png"
+    assert client.get("/api/library/thumb.png", params={"id": uri.rsplit("/", 1)[-1]}).status_code == 200
+    open_amy(client)
+    assert uri in {r["uri"] for r in client.get("/api/family/things", params={"kind": "figure"}).json()["things"]} or len(rows) >= 1

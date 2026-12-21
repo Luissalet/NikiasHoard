@@ -10,7 +10,7 @@ return MCP images). Connector preset: its own `faustus-plugin.json`.
   The closed-mesh handoff points to `studio-nikias-print-color`. The shelf also carries the general asset and
   verification skills and fills spare slots by the `3d` and `print` tags, up to six skills. They are copied
   to `data/skills/`, appended to the agent instructions, served by the skills tools of the agent router and
-  shown on the page behind the "Skills" button. When the shelf has skills, the agent catalogue adds
+  shown on the page behind "Procedimientos para agentes" (⋯ menu). When the shelf has skills, the agent catalogue adds
   `skills_list`, `skill_read`, `skills_refresh`, `skills_library` and `skills_assign`. Available procedures
   also appear in MCP as `skill-<slug>` prompts.
 - HTTP integration. `GET /api/health` identifies the service, and `GET /api/status` reports its status.
@@ -23,6 +23,15 @@ return MCP images). Connector preset: its own `faustus-plugin.json`.
   `NIKIAS_BRIDGE_AUTOSTART=0` to disable the bridge's own app launch. The app accepts `--host` (loopback by
   default) and `NIKIAS_ALLOWED_HOSTS` for additional allowed host names. For an exact port, use `PORT_STRICT=1`.
 project_create abre STL o 3MF. El 3MF pintado conserva malla, paleta y etiquetas por cara. La pintura subdividida se aproxima a un color por triángulo.
+- Proposals (`branch.py`, `family_proposals.py`): a call that carries a proposal, or `color_start` with `review=true`, works on a
+  copy of the colouring and leaves one change per part and per palette colour, to keep or discard on the figure. A change to a
+  figure that was cut again afterwards is marked as stale. `GET /api/projects/{pid}/branch` and `/faces/branch.bin` give the
+  palette and the face colours with everything still to be decided applied.
+- Materials (`family_materials.py`): `project` gives 3MF, GLB, STL, PNG and `style/json` with a turning preview; `figure`, a file
+  of the library not opened yet, gives STL and PNG. It accepts STL, 3MF, GLB and OBJ (`project_create`), pictures and textured
+  models as references (`source_add`) and palettes (`palette_apply`).
+- Pictures for lists (`thumbs.py`): `GET /api/projects/{pid}/thumb.png` and `GET /api/library/thumb.png?id=`, transparent, kept
+  until the figure changes. `GET /api/health` says `busy` while a job runs.
 - Batches (`batches.py`, kept in `data/batches/<id>.json`): `batch_start` queues a list of figures or a whole collection
   (`group`, `query`) with one instruction for all; a collection leaves out the figures that already have colours.
   The queue goes on after a restart. `batch_status` gives the state, job, review and export of each figure and
@@ -153,12 +162,12 @@ El control de comparación del estudio usa figure_look con what=compare y permit
   using the commonest colour on its rim.
   This leaves the stored project mesh unchanged. When the main figure has multiple separate pieces of at least
   20 triangles, `split` writes each of them as `<name> pieza N.stl` standing on z = 0.
-- Studio (`static/`): library with photos and collection filter, projects, 3-D view with one colour per face, view
-  modes, tools (orbit; piece bucket with the piece under the cursor lit, click fills and drag still orbits, Shift +
-  click for the patch; patch bucket; brush sized in % of the figure; keys 1-9 choose the colour; Alt + click picker; undo), palette card,
-  references card (drop, paste, upload, by path, find by name, look the character up on the web), region detail, what
-  the model decided, export dialog, settings (folders, colours per figure, smallest patch in %, web references, review
-  rounds, export folder, vision model).
+- Studio (`static/`): library and projects with a picture of each figure, the 3-D view (`view3d.js`) with one colour per face,
+  fixed sides and printed sizes, a bar with the tools (orbit; part, with the one under the cursor lit; patch; brush in
+  millimetres; keys 1-9 choose the colour; Alt + click picks it; undo) and the inks, and a side panel with the palette and the
+  parts, the references with what the model decided, and the figure with its versions, exports and related items. `review.js`
+  shows what was proposed on the figure (J, K move; A keeps, X discards, Z undoes). Files dropped anywhere open a figure or add
+  a reference. Dark and light, desktop and phone.
 
 ## Cannot
 

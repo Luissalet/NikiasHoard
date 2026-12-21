@@ -255,12 +255,16 @@ def sync_sources(svc: Services, branch: Branch) -> None:
             svc.store.save(project)
 
 
-def with_pending(svc: Services, proposals: "Proposals", pid: str, proposal: str = "") -> Branch:
-    """The branch as the open proposal leaves it, so the next change builds on the ones before."""
+def with_pending(svc: Services, proposals: "Proposals", pid: str, proposal: str = "", *, all_waiting: bool = False) -> Branch:
+    """The branch as the open proposal leaves it, so the next change builds on the ones before. With ``all_waiting``, as
+    everything still to be decided would leave it: what the page shows."""
     from .family_proposals import URI, apply_change
     branch = Branch(svc, pid)
-    rows = [proposals.get(proposal, check=False)] if proposal else \
-        [proposals.get(r["id"], check=False) for r in proposals.list(uri=URI + pid, status="open")["proposals"][:1]]
+    if all_waiting:
+        rows = [proposals.get(r["id"], check=False) for r in reversed(proposals.list(uri=URI + pid)["proposals"])]
+    else:
+        rows = [proposals.get(proposal, check=False)] if proposal else \
+            [proposals.get(r["id"], check=False) for r in proposals.list(uri=URI + pid, status="open")["proposals"][:1]]
     waiting = [c for row in rows for c in row["changes"] if c["status"] == "pending" and c["uri"] == URI + pid and c["op"] != "call"]
     for change in sorted(waiting, key=lambda c: (c["op"] == "delete", not c["path"].startswith("palette/"), c["n"])):
         try:
