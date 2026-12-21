@@ -134,12 +134,26 @@ See [FAUSTUS.md](FAUSTUS.md#can) for the routes and bridge settings.
 
 ## Run
 
-Use Python 3.11 or later. Run these commands from the project folder on Windows.
+Use Python 3.11 or later.
+
+Windows:
 
 ```powershell
+git clone https://github.com/Luissalet/NikiasHoard.git
+cd NikiasHoard
 python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python -m nikias_hoard
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m nikias_hoard   # http://127.0.0.1:5252
+```
+
+Linux and macOS:
+
+```sh
+git clone https://github.com/Luissalet/NikiasHoard.git
+cd NikiasHoard
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m nikias_hoard   # http://127.0.0.1:5252
 ```
 
 Open http://127.0.0.1:5252 by default. Use the URL printed at startup if the preferred port is occupied.

@@ -139,12 +139,26 @@ subida de imágenes de referencia y descarga de 3MF. Las rutas y los ajustes del
 
 ## Arrancar
 
-Usa Python 3.11 o posterior. Ejecuta estos comandos desde la carpeta del proyecto en Windows.
+Usa Python 3.11 o posterior.
+
+Windows:
 
 ```powershell
+git clone https://github.com/Luissalet/NikiasHoard.git
+cd NikiasHoard
 python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python -m nikias_hoard
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m nikias_hoard   # http://127.0.0.1:5252
+```
+
+Linux y macOS:
+
+```sh
+git clone https://github.com/Luissalet/NikiasHoard.git
+cd NikiasHoard
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m nikias_hoard   # http://127.0.0.1:5252
 ```
 
 Abre http://127.0.0.1:5252 por defecto. Si el puerto preferido está ocupado, usa la URL que aparece al arrancar.
