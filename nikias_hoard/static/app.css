@@ -73,7 +73,7 @@ html { --hoard-copilot-bottom: 40px; --hoard-copilot-left: 266px; }
 .pinta .h-des { width: 84px; }
 #brush-mm { min-width: 42px; }
 #inks { display: flex; gap: 4px; }
-.tinta { position: relative; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--hoard-r1); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), 0 0 0 1px var(--hoard-borde); }
+.tinta { position: relative; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--hoard-r1); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3), 0 0 0 1px var(--hoard-borde); }
 .tinta span { position: absolute; right: 3px; bottom: 1px; font: 500 10px/12px var(--hoard-sans); }
 .tinta[aria-checked=true] { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5), 0 0 0 2px var(--hoard-acento), var(--hoard-luz); }
 .nota-pieza { position: absolute; left: 0; top: 0; z-index: 3; width: 272px; padding: 10px 8px 8px 12px; border-radius: var(--hoard-r3); font-size: var(--hoard-f1); }
@@ -201,7 +201,7 @@ dialog.review[open] { display: flex; flex-direction: column; }
   .marca:has(~ .figura:not(:empty)) { display: none; } .figura { margin: 0; padding: 0; border: 0; }
   #btn-settings, #related-jump { display: none; }
   .trabajo #job-stage { display: none; }
-  .h-herr { padding: 0 8px; gap: 2px; overflow-x: auto; scrollbar-width: none; } .h-herr .h-crece { display: none; }
+  .h-herr { padding: 0 28px 0 8px; gap: 2px; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); } .h-herr .h-crece { display: none; }
   .h-herr .h-btn { padding: 0 9px; } .h-herr #btn-undo { padding: 0; order: 3; flex: none; width: 40px; } #btn-clean, #btn-compare { order: 4; }
   #angles { display: none; } .arriba-der { right: 6px; } .arriba-izq { left: 8px; }
   .pinta { left: 8px; right: 8px; transform: none; max-width: none; height: auto; flex-wrap: wrap; justify-content: space-between; padding: 6px 8px; }
