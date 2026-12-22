@@ -166,3 +166,10 @@ def test_a_figure_nobody_opened_can_be_looked_at_and_taken(client):  # noqa: F81
     assert client.get("/api/library/thumb.png", params={"id": uri.rsplit("/", 1)[-1]}).status_code == 200
     open_amy(client)
     assert uri in {r["uri"] for r in client.get("/api/family/things", params={"kind": "figure"}).json()["things"]} or len(rows) >= 1
+
+
+def test_a_style_brings_its_colours_in_any_of_its_shapes(client, painted):  # noqa: F811
+    style = {"name": "Tierra y cal", "colors": {"background": "#f4efe6", "accent": "#a4532f"}, "palette": ["#f4efe6", "#222"], "fonts": {"body": "Literata"}}
+    out = call(client, "palette_apply", project_id=painted, style=style)
+    assert [(c["name"], c["hex"].lower()) for c in out["palette"]][:2] == [("background", "#f4efe6"), ("accent", "#a4532f")]
+    assert len(out["palette"]) == 3 and out["palette"][2]["hex"].lower() == "#222222"

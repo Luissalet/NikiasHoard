@@ -5,6 +5,7 @@ regions and its colouring before and after each change."""
 from __future__ import annotations
 
 import base64
+import re
 from datetime import date
 from typing import Any, Literal, Optional
 
@@ -189,8 +190,32 @@ class PaletteCopyArgs(ProjectId):
     match: Literal["nearest", "position"] = "nearest"
 
 
+def colours_in(style: Any) -> list[dict[str, str]]:
+    """The colours of a style from another app: a list of them, or a name for each one, wherever the style keeps them."""
+    found: list[dict[str, str]] = []
+
+    def look(node: Any, name: str = "") -> None:
+        if isinstance(node, str):
+            if re.fullmatch(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})", node.strip()):
+                digits = node.strip()[1:]
+                full = "".join(c * 2 for c in digits) if len(digits) == 3 else digits[:6]
+                if all(c["value"].lower() != f"#{full}".lower() for c in found):
+                    found.append({"value": f"#{full}", **({"name": name} if name else {})})
+        elif isinstance(node, list):
+            for part in node:
+                look(part)
+        elif isinstance(node, dict):
+            own = next((node[k] for k in ("value", "hex", "$value", "color") if isinstance(node.get(k), str)), None)
+            if own is not None:
+                return look(own, str(node.get("name") or name))
+            for key, part in node.items():
+                look(part, "" if isinstance(part, (dict, list)) else str(key).replace("_", " ").replace("-", " "))
+    look(style)
+    return found
+
+
 class PaletteApplyArgs(ProjectId):
-    style: Optional[dict[str, Any]] = Field(None, description='A style/json palette: {"colors": [{"name", "value": "#rrggbb"}]}.')
+    style: Optional[dict[str, Any]] = Field(None, description='A style/json palette, in any of its shapes: {"colors": [{"name", "value": "#rrggbb"}]}, {"colors": {"accent": "#rrggbb"}} or {"palette": ["#rrggbb"]}.')
     colors: Optional[list[dict[str, Any]]] = Field(None, max_length=64, description='The colours themselves: [{"name", "value": "#rrggbb"}]. At most 16 are used.')
     match: Literal["nearest", "position"] = Field("nearest", description="nearest: what is painted takes the most alike new colour. position: colour 1 becomes colour 1.")
 
@@ -438,7 +463,7 @@ TOOLS = [
          PaletteCopyArgs, ann(draft_safe=True), lambda s, a: s.copy_palette(a.project_id, a.source_project_id, a.match)),
     Tool("palette_apply", _d("Use a palette that comes from a photo, a brand or another app: painted faces take their nearest new colour.",
                              "Give style (style/json) or colors.", "usar paleta, colores de una foto"),
-         PaletteApplyArgs, ann(draft_safe=True), lambda s, a: s.apply_colours(a.project_id, a.colors or (a.style or {}).get("colors") or [], a.match)),
+         PaletteApplyArgs, ann(draft_safe=True), lambda s, a: s.apply_colours(a.project_id, a.colors or colours_in(a.style), a.match)),
     Tool("version_list", _d("List the saved colouring versions of a project."), ProjectId, ann(read_only=True),
          lambda s, a: {"versions": s.versions(a.project_id)}),
     Tool("version_save", _d("Save the current face colours and palette as a named version."), VersionSaveArgs,
