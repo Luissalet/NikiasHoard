@@ -36,7 +36,7 @@ export function materialReport(checks) {
   if (!checks?.length) return null;
   const good = checks.filter(c => c.verified).length;
   return el('section', { class: 'material-checks' },
-    el('strong', {}, tr(`Los materiales coinciden en ${good} de ${checks.length}`, `Materials match in ${good} of ${checks.length}`)),
+    el('strong', {}, tr('Materiales coincidentes', 'Matching materials') + ' · ' + good + ' / ' + checks.length),
     el('p', {}, tr('Se han vuelto a abrir los archivos 3MF. No se ha ejecutado el laminador.',
       'The 3MF files were reopened. No slicer was run.')),
     checks.map((report, index) => {
@@ -47,8 +47,8 @@ export function materialReport(checks) {
         report.problems.map(code => el('p', { class: 'material-issue' }, reasons[code] || code)),
         report.colors ? counts(report) : null,
         report.unpainted_faces ? el('p', {}, tr('Caras sin pintar que toman el color 1', 'Unpainted faces using colour 1') +
-          ': ' + nf.format(report.unpainted_faces)) : null,
-        report.differences ? el('p', {}, tr('Diferencias', 'Differences') + ': ' + nf.format(report.differences)) : null,
-        (report.examples || []).map(c => el('p', {}, unit + nf.format(c.number) + ': ' + c.expected + ' → ' + c.actual)));
+          ' · ' + nf.format(report.unpainted_faces)) : null,
+        report.differences ? el('p', {}, tr('Diferencias', 'Differences') + ' · ' + nf.format(report.differences)) : null,
+        (report.examples || []).map(c => el('p', {}, unit + nf.format(c.number) + ' · ' + c.expected + ' → ' + c.actual)));
     }));
 }

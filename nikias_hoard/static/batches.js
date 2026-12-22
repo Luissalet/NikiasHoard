@@ -24,7 +24,7 @@ function summary(batch) {
     parts.push(['queued', 'running'].includes(e.state) ? tr(`exportando ${Math.round((e.progress || 0) * 100)} %`, `exporting ${Math.round((e.progress || 0) * 100)}%`)
       : e.state === 'done' ? tr(`${e.figures} exportadas`, `${e.figures} exported`) : e.error || states.cancelled);
   }
-  return parts.join(', ');
+  return parts.join(' · ');
 }
 
 async function act(name, args) {
@@ -37,13 +37,13 @@ function show(batch) {
   $('batch-results').hidden = false;
   $('batch-name').textContent = batch.name;
   $('batch-progress').textContent = summary(batch);
-  $('batch-fill').style.setProperty('--v', (batch.counts.total - batch.counts.queued - batch.counts.running) / Math.max(batch.counts.total, 1));
+  $('batch-fill').style.width = `${Math.round(100 * (batch.counts.total - batch.counts.queued - batch.counts.running) / Math.max(batch.counts.total, 1))}%`;
   $('batch-stop').hidden = !batch.counts.queued && !batch.counts.running;
   $('batch-again').hidden = !(batch.counts.error + batch.counts.cancelled);
-  $('batch-items').replaceChildren(...batch.items.filter((i) => ['running', 'error'].includes(i.state)).slice(0, 6).map((item) => el('div', { class: 'lote-uno' },
+  $('batch-items').replaceChildren(...batch.items.filter((i) => ['running', 'error'].includes(i.state)).slice(0, 6).map((item) => el('div', { class: 'batch-item' },
     el('span', {}, item.name || tr('Figura no disponible', 'Figure unavailable')),
-    el('small', {}, states[item.state], item.state === 'running' ? `, ${item.job.stage} ${Math.round(item.job.progress * 100)} %` : ''),
-    item.error ? el('small', {}, item.error) : null)));
+    el('small', {}, states[item.state], item.state === 'running' ? ` · ${item.job.stage} ${Math.round(item.job.progress * 100)} %` : ''),
+    item.error ? el('small', { class: 'hint' }, item.error) : null)));
   if (dialog) drawReview();
   if (busy(batch)) timer = setTimeout(() => refresh(batch.id), dialog ? 2500 : 4000);
 }
@@ -59,13 +59,13 @@ async function refresh(id) {
 }
 
 async function repeat(item) {
-  const wish = el('textarea', { class: 'h-campo', rows: '3', maxlength: '500', placeholder: tr('«botas rojas», «el martillo amarillo»…', '"red boots", "yellow hammer"…') }, item.wish || '');
-  const colors = el('input', { type: 'number', class: 'h-campo', min: '2', max: '16', value: String(item.colors || '') });
+  const wish = el('textarea', { class: 'input', rows: '3', maxlength: '500', placeholder: tr('«botas rojas», «el martillo amarillo»…', '"red boots", "yellow hammer"…') }, item.wish || '');
+  const colors = el('input', { type: 'number', class: 'input', min: '2', max: '16', value: String(item.colors || '') });
   const r = await modal({ title: tr('Repetir el coloreado', 'Colour it again'), body: [
     el('p', { text: item.name }),
     el('label', { class: 'field wide' }, el('span', { text: tr('Qué tiene que cambiar', 'What should change') }), wish),
     el('label', { class: 'field' }, el('span', { text: tr('Colores (vacío: los del lote)', 'Colours (empty: as the batch)') }), colors),
-    el('p', { class: 'nota', text: tr('El coloreado de ahora se guarda como una versión del proyecto.', 'The present colouring is kept as a version of the project.') })],
+    el('p', { class: 'hint', text: tr('El coloreado de ahora se guarda como una versión del proyecto.', 'The present colouring is kept as a version of the project.') })],
   buttons: [{ label: tr('Cancelar', 'Cancel'), value: null }, { label: tr('Repetir', 'Repeat'), value: 'ok', kind: 'primary' }] });
   if (r) await act('batch_retry', { figure_id: item.figure_id, wish: wish.value.trim(), colors: Number(colors.value) || 0 });
 }
@@ -78,14 +78,14 @@ function card(item) {
       el('img', { loading: 'lazy', alt: tr(`${item.name} por los cuatro lados`, `${item.name} from its four sides`), src: `/api/projects/${item.project_id}/review.jpg?v=${item.attempts}.${Math.round(item.finished || 0)}` }))
       : el('div', { class: 'review-picture empty' }, states[item.state], item.state === 'running' ? ` ${Math.round(item.job.progress * 100)} %` : ''),
     el('h3', {}, item.name || tr('Figura no disponible', 'Figure unavailable')),
-    el('small', {}, [item.group, item.wish ? `«${item.wish}»` : '', item.exported ? tr(`exportada en ${item.exported.files} archivos`, `exported as ${item.exported.files} files`) : ''].filter(Boolean).join(', ')),
-    item.error ? el('p', { class: 'nota' }, item.error) : null,
-    el('div', { class: 'linea' },
+    el('small', {}, [item.group, item.wish ? `«${item.wish}»` : '', item.exported ? tr(`exportada · ${item.exported.files} archivos`, `exported · ${item.exported.files} files`) : ''].filter(Boolean).join(' · ')),
+    item.error ? el('p', { class: 'hint' }, item.error) : null,
+    el('div', { class: 'row' },
       item.state === 'done' ? [
-        el('button', { class: 'h-btn h-btn-s', type: 'button', 'aria-pressed': String(item.review === 'accepted'), onclick: () => verdict('accepted') }, tr('Aceptar', 'Accept')),
-        el('button', { class: 'h-btn h-btn-0 h-btn-s', type: 'button', onclick: open }, tr('Corregir a mano', 'Correct by hand')),
-        el('button', { class: 'h-btn h-btn-0 h-btn-s', type: 'button', 'aria-pressed': String(item.review === 'rejected'), onclick: () => verdict('rejected') }, tr('Descartar', 'Reject'))] : null,
-      !['queued', 'running'].includes(item.state) ? el('button', { class: 'h-btn h-btn-0 h-btn-s', type: 'button', onclick: () => repeat(item) }, item.state === 'done' ? tr('Repetir…', 'Repeat…') : tr('Reintentar…', 'Retry…')) : null));
+        el('button', { class: `btn small${item.review === 'accepted' ? ' primary' : ''}`, type: 'button', 'aria-pressed': String(item.review === 'accepted'), onclick: () => verdict('accepted') }, tr('Aceptar', 'Accept')),
+        el('button', { class: 'btn small', type: 'button', onclick: open }, tr('Corregir a mano', 'Correct by hand')),
+        el('button', { class: 'btn small', type: 'button', 'aria-pressed': String(item.review === 'rejected'), onclick: () => verdict('rejected') }, tr('Descartar', 'Reject'))] : null,
+      !['queued', 'running'].includes(item.state) ? el('button', { class: 'btn small', type: 'button', onclick: () => repeat(item) }, item.state === 'done' ? tr('Repetir…', 'Repeat…') : tr('Reintentar…', 'Retry…')) : null));
 }
 
 function drawReview() {
@@ -95,26 +95,26 @@ function drawReview() {
   dialog.querySelector('.review-title').textContent = batch.name;
   dialog.querySelector('.review-progress').textContent = summary(batch);
   dialog.querySelector('.review-filters').replaceChildren(...filters.filter(([k]) => k === 'all' || k === filter || counts[k]).map(([k, label]) => el('button', {
-    type: 'button', 'aria-pressed': String(k === filter), onclick: () => { filter = k; drawReview(); } }, `${label} ${nf.format(counts[k] || 0)}`)));
+    class: k === filter ? 'active' : '', type: 'button', 'aria-pressed': String(k === filter), onclick: () => { filter = k; drawReview(); } }, `${label} ${nf.format(counts[k] || 0)}`)));
   const items = batch.items.filter((i) => filter === 'all' || kindOf(i) === filter);
-  dialog.querySelector('.review-grid').replaceChildren(...(items.length ? items.slice(0, 120).map(card) : [el('p', { class: 'nota' }, tr('No hay figuras en este apartado.', 'No figures here.'))]));
+  dialog.querySelector('.review-grid').replaceChildren(...(items.length ? items.slice(0, 120).map(card) : [el('p', { class: 'hint' }, tr('No hay figuras en este apartado.', 'No figures here.'))]));
   const accepted = batch.items.filter((i) => i.review === 'accepted' && !i.exported).length;
   const button = dialog.querySelector('.review-export');
   button.disabled = !accepted || ['queued', 'running'].includes(batch.export?.state);
   button.textContent = accepted ? tr(`Exportar ${accepted} aceptadas`, `Export ${accepted} accepted`) : tr('Exportar aceptadas', 'Export accepted');
-  if (focus) dialog.querySelector(`[data-figure="${focus}"] .h-btn`)?.focus();
+  if (focus) dialog.querySelector(`[data-figure="${focus}"] .btn`)?.focus();
 }
 
 function openReview() {
   filter = current.counts.to_review ? 'review' : 'all';
-  dialog = el('dialog', { class: 'h-suelto h-dialogo review', 'aria-label': tr('Revisión del lote', 'Batch review') },
-    el('header', { class: 'review-head' }, el('h2', { class: 'review-title' }), el('span', { class: 'review-progress nota', role: 'status' }), el('span', { class: 'h-crece' }),
-      el('button', { class: 'h-btn review-accept', type: 'button', onclick: async () => {
+  dialog = el('dialog', { class: 'dialog review', 'aria-label': tr('Revisión del lote', 'Batch review') },
+    el('header', { class: 'review-head' }, el('h2', { class: 'review-title' }), el('span', { class: 'review-progress hint', role: 'status' }), el('span', { class: 'spacer' }),
+      el('button', { class: 'btn small review-accept', type: 'button', onclick: async () => {
         for (const item of current.items.filter((i) => kindOf(i) === 'review')) if (!await act('batch_review', { figure_id: item.figure_id, verdict: 'accepted' })) return;
-      } }, tr('Aceptar todas', 'Keep all')),
-      el('button', { class: 'h-btn h-btn-1 review-export', type: 'button', onclick: () => act('batch_export', {}) }),
-      el('button', { class: 'h-btn h-btn-0', type: 'button', onclick: () => dialog.close() }, tr('Cerrar', 'Close'))),
-    el('div', { class: 'h-seg review-filters', role: 'group', 'aria-label': tr('Qué figuras se ven', 'Which figures are shown') }),
+      } }, tr('Aceptar todas', 'Accept all')),
+      el('button', { class: 'btn small primary review-export', type: 'button', onclick: () => act('batch_export', {}) }),
+      el('button', { class: 'btn small', type: 'button', onclick: () => dialog.close() }, tr('Cerrar', 'Close'))),
+    el('div', { class: 'seg review-filters', role: 'group', 'aria-label': tr('Qué figuras se ven', 'Which figures are shown') }),
     el('div', { class: 'review-grid' }));
   const mine = dialog;
   mine.addEventListener('close', () => { mine.remove(); dialog = null; });
@@ -155,7 +155,7 @@ export function initBatches(hooks) {
     try {
       const { batches } = await call('batch_list');
       if (!batches.length) { toast(tr('Todavía no hay lotes.', 'There are no batches yet.')); return; }
-      const pick = el('select', { class: 'h-sel' }, batches.map((b) => el('option', { value: b.id }, `${b.name}: ${summary(b)}`)));
+      const pick = el('select', { class: 'input' }, batches.map((b) => el('option', { value: b.id }, `${b.name} · ${summary(b)}`)));
       const r = await modal({ title: tr('Lotes', 'Batches'), body: el('label', { class: 'field wide' }, el('span', { text: tr('Lote', 'Batch') }), pick),
         buttons: [{ label: tr('Cancelar', 'Cancel'), value: null }, { label: tr('Olvidar', 'Forget'), value: 'forget' }, { label: tr('Abrir', 'Open'), value: 'ok', kind: 'primary' }] });
       if (!r) return;
