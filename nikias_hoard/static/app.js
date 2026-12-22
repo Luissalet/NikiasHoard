@@ -142,7 +142,7 @@ function drawLibrary(focusEntry = null) {
       e.parts.length ? tr(`${e.parts.length} pieza${e.parts.length > 1 ? 's' : ''} suelta${e.parts.length > 1 ? 's' : ''}`, `${e.parts.length} loose part${e.parts.length > 1 ? 's' : ''}`) : ''].filter(Boolean).join(', ');
     const item = el('button', { class: 'h-fila', type: 'button', title: e.path, 'aria-current': String(!!state.project && state.project.source.path === e.path),
       dataset: { figure: id, path: e.path, hoardThing: e.project_id ? 'hoard://nikias/project/' + e.project_id : e.uri, hoardType: 'mesh', hoardTitle: e.name }, onclick: () => openEntry(e) },
-      mini(e.project_id ? `/api/projects/${e.project_id}/thumb.png?v=${Math.round(projectStamp(e.project_id))}` : `/api/library/thumb.png?id=${id}`),
+      mini(e.project_id ? `/api/projects/${e.project_id}/thumb.png?v=${Math.round(projectStamp(e.project_id))}` : e.photo ? `/api/library/photo?name=${encodeURIComponent(e.name)}` : `/api/library/thumb.png?id=${id}`),
       el('span', { class: 'nombre' }, el('span', {}, e.name), extra ? el('small', {}, extra) : null),
       e.project_id ? strip(e.project_id) : null);
     if ($('batch-toolbar').hidden) list.append(item);
