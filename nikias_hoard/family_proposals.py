@@ -21,7 +21,8 @@ ON_BRANCH = {"paint", "clean", "palette_set", "palette_copy", "palette_from_imag
              "project_rename"}
 
 
-def apply_change(svc: "Services", pid: str, path: str, op: str, value: Any) -> Any:
+def apply_change(svc: "Services", pid: str, path: str, op: str, value: Any, after: Any = MISSING) -> Any:
+    """``after`` is the id of the colour a new one goes behind (None: the first, which is the colour of the base); without it, the end."""
     parts = fam_proposals.split_path(path)
     missing = value is MISSING or op == "delete"
     if parts[0] == "name":
@@ -41,8 +42,14 @@ def apply_change(svc: "Services", pid: str, path: str, op: str, value: Any) -> A
             if ident not in ids:
                 if len(ids) >= 16:
                     raise NikiasError("invalid", "Una figura admite como mucho 16 colores.")
-                project["palette"].append({"id": ident, "hex": value["hex"], "name": value.get("name", ""), "custom_name": bool(value.get("name"))})
+                at = 0 if after is None else ids.index(after) + 1 if after in ids else len(ids)
+                project["palette"].insert(at, {"id": ident, "hex": value["hex"], "name": value.get("name", ""), "custom_name": bool(value.get("name"))})
+                labels = svc._figure(pid).labels.copy()
+                behind = (labels >= at) & (labels != on_branch.UNSET)
+                labels[behind] += 1
                 svc.store.save(project)
+                if behind.any():
+                    svc.set_labels(pid, labels)
             return f"palette/{ident}"
         if ident not in ids:
             raise NikiasError("not_found", "Ese color ya no está en la paleta.")
@@ -99,7 +106,7 @@ def read(svc: "Services", ref: fam_proposals.Ref) -> Any:
 
 def apply(svc: "Services", ref: fam_proposals.Ref, value: Any) -> Any:
     try:
-        return apply_change(svc, ref.id, ref.path, ref.op, value)
+        return apply_change(svc, ref.id, ref.path, ref.op, value, ref.after)
     except NikiasError as error:
         raise _known(error) from None
 

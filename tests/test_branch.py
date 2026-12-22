@@ -59,6 +59,21 @@ def test_pieces_are_kept_one_by_one_and_come_back_exactly(client, painted):  # n
     assert (fig.labels[fig.regions == 1] == 2).all()
 
 
+def test_a_colour_taken_out_comes_back_to_its_place(client, painted):  # noqa: F811
+    """The first colour is the one of the base: putting it back at the end would print the base in another."""
+    call(client, "palette_set", project_id=painted, colors=[None, None, {"hex": "#161616", "name": "negro"}])
+    before, palette = client.svc._figure(painted).labels.copy(), client.svc.store.get(painted)["palette"]
+    for pair in ([1, 0], [2, 1]):
+        agent(client, "palette_set", {**ME, "X-Hoard-Mode": "propose"}, project_id=painted, merge=pair)
+        row = client.get(f"/api/family/proposals?uri=hoard://nikias/project/{painted}").json()["proposals"][0]
+        proposals(client, row["id"], "decide", {"keep": [c["n"] for c in proposals(client, row["id"])["changes"] if c["status"] == "pending"]})
+        assert len(client.svc.store.get(painted)["palette"]) == 2
+        proposals(client, row["id"], "undo")
+        assert [c["hex"] for c in client.svc.store.get(painted)["palette"]] == [c["hex"] for c in palette]
+        assert (client.svc._figure(painted).labels == before).all()
+        client.post(f"/api/family/proposals/{row['id']}/withdraw", json={})
+
+
 def test_a_piece_painted_by_hand_meanwhile_is_not_overwritten(client, painted):  # noqa: F811
     head = {**ME, "X-Hoard-Mode": "propose"}
     made = agent(client, "paint", head, project_id=painted, color=1, regions=[0, 1])["proposal"]["id"]
