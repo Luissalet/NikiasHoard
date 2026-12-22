@@ -73,7 +73,7 @@ class Shelf:
             p = {**p, "palette": p.get("palette") or []}
             group = str((p.get("source") or {}).get("group") or "")
             out.append(fm.thing("project", p["id"], p["name"], updated=p.get("updated"), created=p.get("created"), revision=revision(svc, p),
-                                summary=", ".join(filter(None, [group.replace("/", ", "), _facts(p)]))))
+                                summary=", ".join(filter(None, [group.replace("/", ", "), _facts(p)])), **({} if p["palette"] else {"formats": ["mesh/3mf", "mesh/glb", "mesh/stl", "image/png"]})))
         return out + figures
 
     @staticmethod

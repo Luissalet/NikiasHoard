@@ -173,3 +173,11 @@ def test_a_style_brings_its_colours_in_any_of_its_shapes(client, painted):  # no
     out = call(client, "palette_apply", project_id=painted, style=style)
     assert [(c["name"], c["hex"].lower()) for c in out["palette"]][:2] == [("background", "#f4efe6"), ("accent", "#a4532f")]
     assert len(out["palette"]) == 3 and out["palette"][2]["hex"].lower() == "#222222"
+
+
+def test_a_figure_without_colours_does_not_offer_a_palette(client, painted, tmp_path):  # noqa: F811
+    import shutil
+    shutil.copy(client.lib / "Amy.stl", tmp_path / "bloque.stl")
+    bare = call(client, "project_create", source=str(tmp_path / "bloque.stl"), name="Bloque", copy_file=True)["id"]
+    formats = {r["uri"].rsplit("/", 1)[1]: r["formats"] for r in client.get("/api/family/things", params={"kind": "project"}).json()["things"]}
+    assert "style/json" in formats[painted] and "style/json" not in formats[bare] and "mesh/stl" in formats[bare]
