@@ -5,6 +5,7 @@ import { enhance } from '/api/family/uri-links.js';
 import { lang, tr, translateStatic } from '/i18n.js';
 import { initBatches, resumeBatch } from '/batches.js';
 import { materialReport } from '/materials.js';
+import { initReview, openReview, pickPiece, proposed, refreshReview } from '/review.js';
 import { $, el, api, toast, fail, modal, askText, confirmBox, nf, store, isTyping, fmtDate, ApiError } from '/ui.js';
 
 translateStatic();
@@ -186,14 +187,14 @@ function repaint() {
   const clay = [lin(206), lin(196), lin(184)], unset = [lin(150), lin(146), lin(142)];
   if (state.what === 'clay') { view.paint(null, new Float32Array(0), clay); return; }
   if (state.what === 'regions') { view.paint(state.regions, regionTable(p.regions || 1), clay); return; }
-  const original = state.what === 'original';
-  const colors = original ? (p.original_palette || []) : p.palette;
+  const original = state.what === 'original', ahead = original ? null : proposed();
+  const colors = original ? (p.original_palette || []) : (ahead || p).palette;
   const t = new Float32Array(colors.length * 3);
   colors.forEach((c, k) => {
     const rgb = hexRgb(c.hex);
     t[3 * k] = lin(rgb[0]); t[3 * k + 1] = lin(rgb[1]); t[3 * k + 2] = lin(rgb[2]);
   });
-  view.paint(original ? state.originalLabels : state.labels, t, unset);
+  view.paint(original ? state.originalLabels : ahead ? ahead.labels : state.labels, t, unset);
 }
 
 async function binary(url) {
@@ -394,6 +395,7 @@ function markArrival(node, title) {
 
 function clearProject() {
   state.project = null;
+  openReview(null);
   view.clear();
   $('layout').classList.remove('has-project');
   $('right').hidden = true;
@@ -599,6 +601,7 @@ async function setProject(p) {
   store('last', p.id);
   if (projectRoute.exec(location.hash)?.[1] !== p.id) setRoute(p.id);
   drawRelated(p);
+  openReview(p);
   if (state.color >= p.palette.length) state.color = 0;
   $('layout').classList.add('has-project');
   $('project-title').textContent = [p.name, p.source.group].filter(Boolean).join(' · ');
@@ -1102,11 +1105,12 @@ function watchJob(job) {
     else if (j.state === 'cancelled') toast('Trabajo cancelado.');
     else {
       const r = j.result || {};
-      toast(r.method === 'model' ? `Color pasado del modelo «${r.source}»: ${r.colors} colores.` : `Coloreada por el modelo: ${r.colors} colores${r.character ? ` (${r.character})` : ''}.`, 'ok', 6000);
+      if (r.proposal) toast(tr('Propuesta lista: revísala antes de pintar.', 'Proposal ready: go through it before painting.'), 'ok', 6000);
+      else toast(r.method === 'model' ? `Color pasado del modelo «${r.source}»: ${r.colors} colores.` : `Coloreada por el modelo: ${r.colors} colores${r.character ? ` (${r.character})` : ''}.`, 'ok', 6000);
       if (state.what === 'clay' || state.what === 'regions') setWhat('color');
     }
     if (state.project?.id === j.project_id) await refreshProject('labels').catch(fail);
-    if (state.project) drawRelated(state.project);
+    if (state.project) { drawRelated(state.project); refreshReview(); }
     refreshButtons();
   };
   tick();
@@ -1118,11 +1122,13 @@ async function startColor(mode) {
   const wish = el('textarea', { class: 'input', rows: '2', maxlength: '500', placeholder: 'Opcional: «botas rojas», «sin blanco, no tengo»…' });
   const body = [el('label', { class: 'field' }, el('span', { text: 'Colores de impresión' }), count)];
   if (mode === 'ai') body.push(el('label', { class: 'field wide' }, el('span', { text: p.sources.length ? 'Qué quieres del coloreado' : 'Sin referencias: se buscará una imagen del personaje antes de colorear. Qué quieres del coloreado' }), wish));
-  else if (!p.sources.some((s) => s.kind === 'model' && s.good)) body.push(el('p', { text: 'Ningún modelo de las referencias encaja con la figura: lo coloreará el modelo de visión a partir de ellas.' }));
+  const review = el('input', { type: 'checkbox', checked: !!p.palette.length });
+  body.push(el('label', { class: 'check' }, review, el('span', { text: tr('Revisar pieza a pieza antes de pintar', 'Go through it part by part before painting') })));
+  if (mode !== 'ai' && !p.sources.some((s) => s.kind === 'model' && s.good)) body.push(el('p', { text: 'Ningún modelo de las referencias encaja con la figura: lo coloreará el modelo de visión a partir de ellas.' }));
   if (p.palette.length) body.push(el('p', { text: 'Sustituye el coloreado actual (Deshacer lo recupera).' }));
   const r = await modal({ title: mode === 'ai' ? 'Colorear con IA' : 'Colorear', body, buttons: [{ label: 'Cancelar', value: null }, { label: 'Colorear', value: 'ok', kind: 'primary' }] });
   if (!r) return;
-  try { watchJob(await call('color_start', { project_id: p.id, mode, colors: Number(count.value) || 0, wish: wish.value.trim() })); } catch (err) { fail(err); }
+  try { watchJob(await call('color_start', { project_id: p.id, mode, colors: Number(count.value) || 0, wish: wish.value.trim(), review: review.checked })); } catch (err) { fail(err); }
 }
 
 function solidReport(c) {
@@ -1253,7 +1259,7 @@ async function bucket(h, tool) {
 view.canvas.addEventListener('pointerdown', (ev) => {
   press = null;
   if (ev.button !== 0 || state.tool === 'orbit' || !state.project || state.job) return;
-  if (state.tool !== 'brush') { press = { x: ev.clientX, y: ev.clientY, alt: ev.altKey, shift: ev.shiftKey }; return; }
+  if (state.tool !== 'brush' || proposed()) { press = { x: ev.clientX, y: ev.clientY, alt: ev.altKey, shift: ev.shiftKey }; return; }
   const h = view.hit(ev);
   if (!h) return;
   if (ev.altKey) { const v = state.labels[h.face]; if (v !== UNSET) { state.color = v; drawPalette(); } return; }
@@ -1271,6 +1277,7 @@ view.canvas.addEventListener('pointerup', (ev) => {
   if (!p || ev.button !== 0 || Math.hypot(ev.clientX - p.x, ev.clientY - p.y) > 5 || !state.project || state.job) return;
   const h = view.hit(ev);
   if (!h) return;
+  if (proposed()) { pickPiece(state.regions[h.face]); return; }   // nothing is painted over what is only proposed
   if (p.alt) { const v = state.labels[h.face]; if (v !== UNSET) { state.color = v; drawPalette(); } return; }
   bucket(h, p.shift ? (state.tool === 'region' ? 'patch' : 'region') : state.tool);   // Shift: the other bucket, without changing tool
 });
@@ -1678,3 +1685,8 @@ document.addEventListener('keydown', (ev) => {
   else if (store('last')) await openProject(store('last'));
   await library;
 })();
+
+// ------------------------------------------------------------------ what is still to be decided
+initReview({ project: () => state.project, repaint, pieceName: (n) => state.project?.region_keys?.[n]?.label || tr('Pieza ', 'Part ') + (n + 1),
+  share: (n) => (state.regions ? pieceFaces(n).length : 0), light: (n) => view.highlight(n === null || !state.regions ? null : pieceFaces(n)),
+  refresh: () => refreshProject('both').catch(fail) });

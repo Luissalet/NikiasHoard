@@ -26,7 +26,7 @@ se miden en proporción a la figura.
 - **Banco.** Las versiones coloreadas a mano miden al modelo de visión: qué parte de la superficie acierta, figura a figura.
 - **Proyecto.** Al abrir una figura, Nikias suelda sus triángulos, la mide y la corta en regiones. Guarda el proyecto
   por separado y vuelve a abrirlo al elegir el mismo STL. Admite hasta seis millones de triángulos después del soldado. Busca proyectos por nombre o colección y vuelve a abrir una variante desde los resultados.
-- **Coloreado para revisar pieza a pieza.** Lo que un agente o el modelo de visión propone para una figura espera sobre la propia figura: alterna entre los colores que tiene y los propuestos, recorre las piezas que cambian con el color de antes y el nuevo al lado de cada una, y conserva o descarta una a una o todas juntas. No se pinta nada hasta que lo conservas, y se puede deshacer.
+- **Coloreado para revisar pieza a pieza.** Lo que un agente o el modelo de visión propone para una figura espera en **Cambios propuestos**, junto a la paleta: alterna entre los colores que tiene y los propuestos, recorre las piezas que cambian con el color de antes y el nuevo al lado de cada una, y conserva o descarta una a una o todas juntas. No se pinta nada hasta que lo conservas, y se puede deshacer.
 - **Regiones**: una figura fundida no tiene materiales, pero donde se juntan dos partes (una manga con un brazo, un
   guante con su puño, una línea grabada) la superficie se pliega hacia dentro. Esos pliegues separan las regiones.
   Un contorno grabado casi nunca cierra del todo (se desvanece al tocar otro), así que los pliegues se ensanchan hasta

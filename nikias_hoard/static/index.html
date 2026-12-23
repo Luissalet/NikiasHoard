@@ -139,6 +139,7 @@
     </section>
 
     <aside class="side right" id="right" hidden>
+      <section class="card" id="review-card" tabindex="-1" hidden></section>
       <section class="card" id="palette-card" tabindex="-1">
         <h2>Paleta <small id="pal-count"></small></h2>
         <div id="pal-list" class="swatches"></div>
@@ -188,6 +189,7 @@
   <div id="arrival-status" class="sr-only" role="status" aria-atomic="true"></div>
   <div id="toasts" class="toasts"></div>
   <script type="module" src="/api/family/related.js"></script>
+  <script type="module" src="/api/family/proposals.js"></script>
   <script type="module" src="/app.js"></script>
 </body>
 </html>

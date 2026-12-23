@@ -15,7 +15,7 @@ untouched. Region and patch thresholds and the browser brush size are measured r
 
 ## What it does
 
-- **Colouring to go through part by part.** What an agent or the vision model proposes for a figure waits on the figure itself: switch between the colours it has and the proposed ones, step through the parts it changes with the old and the new colour beside each, and keep or discard them one by one or all together. Nothing is painted until you keep it, and it can be undone.
+- **Colouring to go through part by part.** What an agent or the vision model proposes for a figure waits under **Proposed changes**, beside the palette: switch between the colours it has and the proposed ones, step through the parts it changes with the old and the new colour beside each, and keep or discard them one by one or all together. Nothing is painted until you keep it, and it can be undone.
 - **Library.** Set the folders where you keep your figures. The library groups STL figures by folder and lets you
   search by name or filter by collection. Every figure has its picture, also those never opened. It skips `Multicolor` folders. With the default suffixes, files named
   `<figure> flat.stl` and `<figure> pivot.stl` are variants. `<figure> base.stl` and other matching pieces appear under
