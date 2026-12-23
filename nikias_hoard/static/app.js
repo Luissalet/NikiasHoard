@@ -280,7 +280,7 @@ function drawLibrary(focusEntry = null) {
   for (const e of entries) {
     if (e.group !== group) { group = e.group; list.append(el('div', { class: 'group', text: group })); }
     const extra = [e.variants.length ? `${e.variants.length} variante${e.variants.length > 1 ? 's' : ''}` : '', e.parts.length ? `${e.parts.length} pieza${e.parts.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-    const item = el('button', { class: `item${state.project && state.project.source.path === e.path ? ' active' : ''}`, type: 'button', title: e.path, dataset: { figure: e.uri.split('/').pop() }, onclick: () => openEntry(e) },
+    const item = el('button', { class: `item${state.project && state.project.source.path === e.path ? ' active' : ''}`, type: 'button', title: e.path, dataset: { figure: e.uri.split('/').pop(), hoardThing: e.project_id ? 'hoard://nikias/project/' + e.project_id : e.uri, hoardType: 'mesh', hoardTitle: e.name }, onclick: () => openEntry(e) },
       e.photo ? el('img', { class: 'thumb', loading: 'lazy', alt: '', src: `/api/library/photo?name=${encodeURIComponent(e.name)}` }) : el('span', { class: 'thumb' }),
       el('span', { class: 'name' }, e.name, el('br'), el('small', { text: extra || `${e.size_mb} MB` })),
       e.project_id ? el('span', { class: 'tag done', text: tr('abierta', 'open') }) : null);
@@ -323,7 +323,7 @@ function drawProjects() {
   list.replaceChildren(...rows.map((p) => {
     const caption = [p.group, p.palette.length ? p.palette.length + tr(' colores', ' colours') : tr('sin colorear', 'unpainted'),
       p.variant ? tr('Variante', 'Variant') : p.received ? tr('Malla recibida', 'Received mesh') : ''].filter(Boolean).join(' · ');
-    return el('div', { dataset: { project: p.id }, class: 'item' + (state.project?.id === p.id ? ' active' : '') },
+    return el('div', { dataset: { project: p.id, hoardThing: 'hoard://nikias/project/' + p.id, hoardType: 'mesh', hoardTitle: p.name }, class: 'item' + (state.project?.id === p.id ? ' active' : '') },
       el('button', { class: 'item', type: 'button', onclick: () => openProject(p.id, { focusStudio: true }) },
         el('span', { class: 'name' }, p.name, el('br'), el('small', {}, caption))),
       el('button', { class: 'btn small danger', type: 'button', title: tr('Borrar el proyecto', 'Delete project'),
@@ -799,7 +799,7 @@ function drawExports() {
   $('export-history').hidden = !records.length;
   $('export-list').replaceChildren(...records.map((record) => {
     const id = record.uri.split('/').pop();
-    return el('li', { id: 'export-' + id, tabindex: '-1' },
+    return el('li', { id: 'export-' + id, tabindex: '-1', dataset: { hoardThing: record.uri, hoardType: 'mesh', hoardTitle: tr('Exportación ', 'Export ') + fmtDate(record.when) } },
       el('div', { class: 'row export-actions' },
         el('a', { href: '#/project/' + pid + '/export/' + id }, fmtDate(record.when)),
         el('button', { class: 'btn small', type: 'button', onclick: () => copyAddress(record.uri) }, tr('Copiar dirección', 'Copy address')),
@@ -961,7 +961,7 @@ async function colorMenu(k) {
 function drawRefs() {
   const p = state.project;
   $('ref-count').textContent = p.sources.length ? `${p.sources.length}` : '';
-  $('ref-list').replaceChildren(...p.sources.map((s) => el('div', { class: 'ref', title: s.path || s.name },
+  $('ref-list').replaceChildren(...p.sources.map((s) => el('div', { class: 'ref', title: s.path || s.name, dataset: { hoardThing: `hoard://nikias/reference/${p.id}/${s.id}`, hoardType: s.kind === 'model' ? 'mesh' : 'image', hoardTitle: s.name } },
     el('button', { type: 'button', class: 'ref-preview', 'aria-label': tr('Ver referencia: ', 'View reference: ') + s.name,
       onclick: () => showRef(s) }, el('img', { loading: 'lazy', alt: '', src: '/api/projects/' + p.id + '/sources/' + s.id + '.png' })),
     s.kind === 'model' ? el('span', { class: `badge ${s.good ? 'good' : 'poor'}`, text: s.good ? `encaja ${(s.fit * 100).toFixed(1)} %` : `otra pose ${(s.fit * 100).toFixed(1)} %` }) : null,

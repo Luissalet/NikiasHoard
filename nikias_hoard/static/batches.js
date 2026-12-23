@@ -73,7 +73,7 @@ async function repeat(item) {
 function card(item) {
   const kind = kindOf(item), verdict = (value) => act('batch_review', { figure_id: item.figure_id, verdict: item.review === value ? '' : value });
   const open = () => { dialog.close(); app.openProject(item.project_id); };
-  return el('article', { class: `review-card ${kind}`, dataset: { figure: item.figure_id } },
+  return el('article', { class: `review-card ${kind}`, dataset: { figure: item.figure_id, hoardThing: 'hoard://nikias/figure/' + item.figure_id, hoardType: 'mesh', hoardTitle: item.name } },
     item.state === 'done' ? el('button', { class: 'review-picture', type: 'button', onclick: open, title: tr('Abrir en el estudio', 'Open in the studio') },
       el('img', { loading: 'lazy', alt: tr(`${item.name} por los cuatro lados`, `${item.name} from its four sides`), src: `/api/projects/${item.project_id}/review.jpg?v=${item.attempts}.${Math.round(item.finished || 0)}` }))
       : el('div', { class: 'review-picture empty' }, states[item.state], item.state === 'running' ? ` ${Math.round(item.job.progress * 100)} %` : ''),
