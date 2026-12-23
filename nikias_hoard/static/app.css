@@ -281,3 +281,5 @@ table.solids th, table.solids td { padding: 3px 10px 3px 0; text-align: left; }
 .change-do { display: flex; gap: 4px; margin-left: auto; }
 .change-asked { padding: 0; margin: 0; }
 #review-card .seg { align-self: flex-start; }
+/* The hidden text of the related panel stays inside its card: loose, it made the page taller and an address scrolled it. */
+#related-card { position: relative; }
