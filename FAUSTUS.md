@@ -162,12 +162,12 @@ El control de comparación del estudio usa figure_look con what=compare y permit
   using the commonest colour on its rim.
   This leaves the stored project mesh unchanged. When the main figure has multiple separate pieces of at least
   20 triangles, `split` writes each of them as `<name> pieza N.stl` standing on z = 0.
-- Studio (`static/`): library and projects with a picture of each figure, the 3-D view (`view3d.js`) with one colour per face,
-  fixed sides and printed sizes, a bar with the tools (orbit; part, with the one under the cursor lit; patch; brush in
-  millimetres; keys 1-9 choose the colour; Alt + click picks it; undo) and the inks, and a side panel with the palette and the
-  parts, the references with what the model decided, and the figure with its versions, exports and related items. `review.js`
-  shows what was proposed on the figure (J, K move; A keeps, X discards, Z undoes). Files dropped anywhere open a figure or add
-  a reference. Dark and light, desktop and phone.
+- Studio (`static/`): library and projects with a picture of each figure, the 3D view with one colour per face, fixed
+  sides and printed sizes, the tools above it (orbit G; part R, with the one under the cursor lit; patch M; brush P; keys
+  1-9 choose the colour; Alt + click picks it; Ctrl+Z undoes) and, beside it, the proposed changes, the palette, the
+  colouring versions, the references and the regions. `review.js` shows what was proposed on the figure, to keep or
+  discard one by one or all together. **Import figure** opens a figure file; pictures can be dropped on the references
+  box or pasted. Dark and light, desktop and phone.
 
 ## Cannot
 

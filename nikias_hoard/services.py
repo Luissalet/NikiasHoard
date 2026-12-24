@@ -327,8 +327,10 @@ class Services:
     def upload_figure(self, name: str, data: bytes) -> dict[str, Any]:
         filename = Path(name).name
         kind = Path(filename).suffix.lower()
-        if kind not in OPEN_EXTS or not data:
+        if kind not in OPEN_EXTS:
             raise NikiasError("invalid", "Selecciona un archivo STL, 3MF, GLB u OBJ.")
+        if not data:
+            raise NikiasError("invalid", "El archivo está vacío.")
         folder = self.config.data_dir / "imports" / hashlib.sha256(data).hexdigest()
         with self._lock:
             folder.mkdir(parents=True, exist_ok=True)
@@ -369,7 +371,7 @@ class Services:
         try:
             scene = modelio.load_model(path)
         except Exception as exc:  # noqa: BLE001 - whatever a broken file raises
-            raise ValueError(f"{type(exc).__name__}: {exc}"[:200]) from None
+            raise ValueError(f"el archivo está dañado o no es un modelo de ese tipo ({exc})"[:200]) from None
         points, faces = np.asarray(scene.P, float), np.asarray(scene.F, np.int64)
         if not len(faces):
             raise ValueError("the model has no surface")

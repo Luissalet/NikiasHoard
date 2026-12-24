@@ -20,7 +20,7 @@ untouched. Region and patch thresholds and the browser brush size are measured r
   search by name or filter by collection. Every figure has its picture, also those never opened. It skips `Multicolor` folders. With the default suffixes, files named
   `<figure> flat.stl` and `<figure> pivot.stl` are variants. `<figure> base.stl` and other matching pieces appear under
   the main figure when they belong to it.
-- **Open and batch.** Drop an STL, a painted 3MF, a GLB or an OBJ on the studio and keep editing its palette and face colours. Queue a selection or a whole collection, let it run across restarts, review every result on a grid with its four sides, accept it, correct it by hand or repeat it with another instruction, and export the accepted ones together.
+- **Open and batch.** Import an STL, a painted 3MF, a GLB or an OBJ into the studio and keep editing its palette and face colours. Queue a selection or a whole collection, let it run across restarts, review every result on a grid with its four sides, accept it, correct it by hand or repeat it with another instruction, and export the accepted ones together.
 - **Print setup.** Set the height a figure is printed at and its loose pieces (base, glasses), each in a palette colour: they go in the same 3MF beside the figure. Sizes are then shown in millimetres of the printed figure.
 - **Smooth borders.** On coarse meshes the export cuts the triangles on a colour border so the line runs smooth without moving the surface.
 - **Project a picture.** Nikias finds the view of the figure whose outline matches a cut-out reference picture, shows it, and paints the faces seen from there: spots, logos or eyes that no fold marks.
