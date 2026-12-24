@@ -3,6 +3,8 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 html { --hoard-copilot-bottom: 14px; --hoard-copilot-left: 14px; }
+/* On a phone everything starts at the left: the family button goes to the right, as in the other apps. */
+@media (max-width: 760px) { html { --hoard-copilot-left: calc(100vw - 62px); } }
 body { background: var(--hoard-deep); color: var(--hoard-text); font: 14px/1.4 var(--hoard-font-sans); display: flex; flex-direction: column; overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 small { color: var(--hoard-text-dim); font-size: 12px; font-weight: 400; }
