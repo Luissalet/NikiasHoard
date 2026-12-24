@@ -372,7 +372,7 @@ def load_gltf(path: Path) -> Scene:
     for root in scenes[doc.get("scene", 0) if doc.get("scene", 0) < len(scenes) else 0].get("nodes", []):
         walk(root, np.eye(4))
     if not pos:
-        raise ValueError("the file has no triangles")
+        raise ValueError("el archivo no tiene triángulos")
     return _finish(np.concatenate(pos), np.concatenate(uvs), np.concatenate(mats), materials, path.stem, True)
 
 
@@ -558,7 +558,7 @@ def load_dae(path: Path) -> Scene:
             for P3, T, symbol in parts:
                 pos.append(P3); uvs.append(T); mats.append(np.full(len(P3), material(symbol), np.int16))
     if not pos:
-        raise ValueError("the file has no triangles")
+        raise ValueError("el archivo no tiene triángulos")
     return _finish(np.concatenate(pos), np.concatenate(uvs), np.concatenate(mats), materials, path.stem, up != "Z_UP")
 
 
@@ -588,7 +588,7 @@ def load_model(path: Path) -> Scene:
         return mark_atlases(load_gltf(path))
     if ext == ".dae":
         return mark_atlases(load_dae(path))
-    raise ValueError(f"unsupported model format: {ext}")
+    raise ValueError(f"formato de modelo no admitido: {ext}")
 
 
 # ----------------------------------------------------------------------------------------------------- discovering

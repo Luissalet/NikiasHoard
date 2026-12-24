@@ -557,7 +557,7 @@ class Services:
             try:
                 scene = modelio.load_model(model_path)
             except Exception as exc:  # noqa: BLE001
-                raise NikiasError("invalid", f"No se puede leer el modelo: {type(exc).__name__}: {exc}"[:300]) from None
+                raise NikiasError("invalid", f"No se puede leer el modelo: {exc}"[:300]) from None
         pts, rgb = source.sample_scene(scene, self.settings["samples"])
         if len(pts) < 100:
             raise NikiasError("invalid", "El modelo no tiene superficie con color.")

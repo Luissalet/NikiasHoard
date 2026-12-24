@@ -150,6 +150,10 @@ def load_stl(path: Path, weld_tol: Optional[float] = None, *, preserve_faces: bo
     size = path.stat().st_size
     if _is_binary_stl(path, size):
         count = (size - 84) // 50
+        with open(path, "rb") as fh:
+            fh.seek(80)
+            if struct.unpack("<I", fh.read(4))[0] > count:          # a cut-off copy, or not an STL at all
+                raise ValueError("el archivo está incompleto o no es un STL")
         raw = np.fromfile(path, dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), count=count, offset=84)
         tri = raw["v"].astype(np.float64)
     else:
@@ -161,10 +165,10 @@ def load_stl(path: Path, weld_tol: Optional[float] = None, *, preserve_faces: bo
                     pts.append((float(s[1]), float(s[2]), float(s[3])))
         tri = np.asarray(pts, np.float64).reshape(-1, 3, 3)
     if len(tri) == 0:
-        raise ValueError("the STL has no triangles")
+        raise ValueError("el STL no tiene triángulos")
     if preserve_faces:
         if not np.isfinite(tri).all():
-            raise ValueError("the STL contains non-finite vertices")
+            raise ValueError("el STL tiene vértices que no son números")
         points, inverse = np.unique(tri.reshape(-1, 3), axis=0, return_inverse=True)
         return Mesh(points, inverse.reshape(-1, 3).astype(np.int32), path.stem)
     return from_triangles(tri, path.stem, weld_tol)
@@ -180,7 +184,7 @@ def load_soup(path: Path) -> tuple[np.ndarray, np.ndarray]:
     raw = np.fromfile(path, dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), count=(size - 84) // 50, offset=84)
     points = raw["v"].reshape(-1, 3).astype(np.float64)
     if not len(points) or not np.isfinite(points).all():
-        raise ValueError("the STL has no usable triangles")
+        raise ValueError("el STL no tiene triángulos válidos")
     return points, np.arange(len(points), dtype=np.int64).reshape(-1, 3)
 
 
