@@ -33,7 +33,7 @@ const view = (() => {
   scene.add(key);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.0, side: THREE.DoubleSide });
   const ray = new THREE.Raycaster();
-  let mesh = null, colors = null, centroids = null, normals = null, faces = 0, radius = 1, dirty = true;
+  let mesh = null, colors = null, centroids = null, normals = null, faces = 0, radius = 1, dirty = true, box = null, sizes = null;
 
   function resize() {
     const w = host.clientWidth, h = host.clientHeight;
@@ -52,6 +52,7 @@ const view = (() => {
     dirty = false;
     key.position.copy(camera.position).add(new THREE.Vector3(0, 0, camera.position.length() * 0.6));
     renderer.render(scene, camera);
+    drawSizes();
   })();
 
   // figure.bin: "NKS1", point count, face count, points (float32 xyz), faces (uint32 abc)
@@ -89,16 +90,49 @@ const view = (() => {
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeBoundingSphere();
+    geo.computeBoundingBox();
+    box = geo.boundingBox;
     mesh = new THREE.Mesh(geo, material);
     scene.add(mesh);
     const s = geo.boundingSphere;
     radius = s.radius;
-    const d = s.radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.05;
-    controls.target.copy(s.center);
-    camera.position.copy(s.center).add(new THREE.Vector3(0.5, -0.78, 0.36).normalize().multiplyScalar(d));
     camera.near = s.radius / 400; camera.far = s.radius * 60;
     camera.updateProjectionMatrix();
+    look('iso');
+  }
+
+  const VIEWS = { iso: [0.5, -0.78, 0.36], front: [0, -1, 0.06], side: [1, 0, 0.06], back: [0, 1, 0.06] };
+  function look(name) {
+    if (!mesh) return;
+    const s = mesh.geometry.boundingSphere;
+    controls.target.copy(s.center);
+    camera.position.copy(s.center).add(new THREE.Vector3(...VIEWS[name]).normalize()
+      .multiplyScalar(s.radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.05));
     dirty = true;
+  }
+
+  // The size it prints at: three lines on the edges of its box nearest to the viewer, in millimetres.
+  function setSizes(mm) { sizes = mm; dirty = true; }
+  function drawSizes() {
+    const drawing = $('sizes');
+    if (!sizes || !mesh) { if (drawing.childElementCount) drawing.replaceChildren(); return; }
+    const { min, max } = box, gap = Math.max(max.x - min.x, max.y - min.y, max.z - min.z) * 0.06;
+    const seen = camera.position.clone().sub(controls.target);
+    const x = seen.x < 0 ? min.x - gap : max.x + gap, y = seen.y < 0 ? min.y - gap : max.y + gap, away = seen.x < 0 ? max.x + gap : min.x - gap;
+    const at = (...p) => { const v = new THREE.Vector3(...p).project(camera); return [(v.x + 1) / 2 * host.clientWidth, (1 - v.y) / 2 * host.clientHeight]; };
+    const mark = (name, props, text) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', name);
+      for (const [k, v] of Object.entries(props)) n.setAttribute(k, v.toFixed(1));
+      if (text) n.textContent = text;
+      return n;
+    };
+    drawing.replaceChildren(...[[at(min.x, y, min.z), at(max.x, y, min.z), sizes[0]], [at(x, min.y, min.z), at(x, max.y, min.z), sizes[1]], [at(away, y, min.z), at(away, y, max.z), sizes[2]]]
+      .filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) > 26)
+      .flatMap(([a, b, mm]) => {
+        const long = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / long * 5, uy = (b[1] - a[1]) / long * 5;
+        return [[a, b], ...[a, b].map((p) => [[p[0] - uy, p[1] + ux], [p[0] + uy, p[1] - ux]])].map(([p, q]) => mark('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1] }))
+          .concat(mark('text', { x: Math.min(Math.max((a[0] + b[0]) / 2, 34), host.clientWidth - 34), y: Math.min((a[1] + b[1]) / 2 + 4, host.clientHeight - 6) }, nf.format(Math.round(mm * 10) / 10) + ' mm'));
+      }));
   }
 
   // table: Float32Array of linear rgb per index; value: per-face index array
@@ -166,7 +200,7 @@ const view = (() => {
     if (tool !== 'region') highlight(null);
   }
   function clear() { lit = null; litFaces = null; if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; dirty = true; } }
-  return { show, paint, hit, near, highlight, setTool, clear, canvas: renderer.domElement, get radius() { return radius; }, get faces() { return faces; } };
+  return { show, look, setSizes, paint, hit, near, highlight, setTool, clear, canvas: renderer.domElement, get radius() { return radius; }, get faces() { return faces; } };
 })();
 
 // ------------------------------------------------------------------ colours in the view
@@ -590,6 +624,7 @@ $('related-jump').addEventListener('click', () => scrollToItem(related.shadowRoo
 
 // ------------------------------------------------------------------ project
 async function setProject(p) {
+  if (state.sizes) view.setSizes(p.print_setup?.size_mm);
   if (state.project?.id !== p.id) {
     state.originalLabels = null;
     if (state.what === 'original') setWhat('color');
@@ -1519,10 +1554,12 @@ async function importSharedFile(projectId = null, uri = '') {
 $('family-import').addEventListener('click', () => importSharedFile());
 $('ref-family').addEventListener('click', () => importSharedFile(state.project?.id));
 $('figure-import').addEventListener('click', () => $('figure-file').click());
-$('figure-file').addEventListener('change', async (event) => {
+$('figure-file').addEventListener('change', (event) => {
   const file = event.target.files[0];
   event.target.value = '';
-  if (!file) return;
+  if (file) importFigure(file);
+});
+async function importFigure(file) {
   const button = $('figure-import');
   button.disabled = true;
   button.textContent = tr('Importando…', 'Importing…');
@@ -1540,7 +1577,7 @@ $('figure-file').addEventListener('change', async (event) => {
     button.disabled = false;
     button.textContent = tr('Importar figura', 'Import figure');
   }
-});
+}
 document.querySelectorAll('#view-seg button:not(#view-original)').forEach((b) =>
   b.addEventListener('click', () => setWhat(b.dataset.what)));
 $('view-original').addEventListener('click', async (event) => {
@@ -1656,7 +1693,26 @@ $('ref-input').addEventListener('change', (ev) => { uploadImages([...ev.target.f
 const drop = $('ref-drop');
 ['dragenter', 'dragover'].forEach((n) => drop.addEventListener(n, (ev) => { ev.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach((n) => drop.addEventListener(n, (ev) => { ev.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', (ev) => { if (state.project) uploadImages([...ev.dataTransfer.files]); });
+// a figure dropped anywhere is opened; pictures are references of the one that is open
+document.addEventListener('dragover', (ev) => { if ([...(ev.dataTransfer?.types || [])].includes('Files')) ev.preventDefault(); });
+document.addEventListener('drop', (ev) => {
+  const files = [...(ev.dataTransfer?.files || [])];
+  if (!files.length || ev.defaultPrevented || document.querySelector('dialog[open]')) return;
+  ev.preventDefault();
+  const figure = files.find((f) => /\.(stl|3mf|glb|obj)$/i.test(f.name));
+  if (figure) importFigure(figure);
+  else if (state.project) uploadImages(files);
+  else toast(tr('Abre antes una figura: las imágenes son sus referencias.', 'Open a figure first: pictures are its references.'));
+});
+$('view-from').addEventListener('change', (ev) => { if (ev.target.value) view.look(ev.target.value); ev.target.value = ''; });
+function toggleSizes(on) {
+  state.sizes = on;
+  store('sizes', on);
+  $('btn-sizes').setAttribute('aria-pressed', String(on));
+  view.setSizes(on ? state.project?.print_setup?.size_mm : null);
+}
+$('btn-sizes').addEventListener('click', () => toggleSizes(!state.sizes));
+toggleSizes(!!store('sizes'));
 document.addEventListener('paste', (ev) => {
   if (!state.project || isTyping(ev)) return;
   const files = [...(ev.clipboardData ? ev.clipboardData.files : [])].filter((f) => f.type.startsWith('image/'));

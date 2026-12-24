@@ -97,6 +97,10 @@
           <button data-tool="patch" title="Cubo por mancha: un clic pinta la mancha de un solo color que tocas. Mayús + clic pinta la pieza entera">Mancha</button>
           <button data-tool="brush" title="Arrastra: pinta bajo el cursor">Pincel</button>
         </div>
+        <select class="input view-from" id="view-from" aria-label="Vista" title="Desde dónde se mira la figura">
+          <option value="">Vista</option><option value="iso">Tres cuartos</option><option value="front">Frente</option><option value="side">Lado</option><option value="back">Espalda</option>
+        </select>
+        <button class="btn small" id="btn-sizes" type="button" aria-pressed="false" title="Las medidas con las que se imprime, sobre la figura">Cotas</button>
         <label class="tools" id="brush-box" hidden><span class="viewinfo">Pincel</span><input type="range" id="brush-size" min="0.3" max="12" step="0.1" value="2" title="Tamaño del pincel, en % del tamaño de la figura"><span class="viewinfo" id="brush-mm">2 %</span></label>
         <button class="btn small" id="btn-undo" disabled title="Deshacer el último cambio de color">Deshacer</button>
         <span class="viewinfo" id="view-info"></span>
@@ -108,6 +112,7 @@
         <button class="btn" id="btn-export" disabled title="Escribe los 3MF ya pintados junto a la figura">Exportar</button>
       </div>
       <div class="viewport" id="viewport">
+        <svg id="sizes" aria-hidden="true"></svg>
         <div class="empty" id="empty">
           <h1>Elige una figura de la biblioteca</h1>
           <p>Nikias reparte unos pocos colores por la figura a partir de un modelo con texturas, de imágenes de referencia o de lo que decida el modelo de visión, y la deja en un 3MF que el laminador abre ya pintado.</p>

@@ -62,6 +62,11 @@ textarea.input { height: auto; padding: 8px; resize: vertical; font: 13px/1.4 va
 .viewinfo { color: var(--hoard-text-dim); font-size: 13px; }
 .spacer { flex: 1; }
 .viewport { flex: 1; min-height: 0; position: relative; background: radial-gradient(circle at 50% 40%, var(--hoard-surface), var(--hoard-deep)); }
+#sizes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+#sizes line { stroke: var(--hoard-text-muted); }
+#sizes text { fill: var(--hoard-text); font: 13px var(--hoard-font-sans); text-anchor: middle; paint-order: stroke; stroke: var(--hoard-deep); stroke-width: 5px; stroke-linejoin: round; }
+.input.view-from { width: auto; height: 32px; padding: 0 8px; }
+#btn-sizes[aria-pressed="true"] { border-color: var(--hoard-accent); color: var(--hoard-accent); }
 .viewport canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 1; }
 .empty h1 { font: 600 30px var(--hoard-font-serif); margin: 0 0 8px; }
