@@ -25,6 +25,10 @@ function words(change) {
   if (change.path.startsWith('palette/') && change.op === 'insert') return { name: tr('Color nuevo', 'New colour'), chips: [change.after], text: change.after.name || change.after.hex };
   if (change.path.startsWith('palette/') && change.op === 'delete') return { name: tr('Quitar el color', 'Remove the colour'), chips: [change.before], text: change.before.name || change.before.hex };
   if (/^palette\/.*\/hex$/.test(change.path)) return { name: change.label, chips: [{ hex: change.before }, { hex: change.after }], text: `${change.before} → ${change.after}` };
+  if (change.path === 'base') return { name: tr('Color de la pieza', 'Colour of the piece'), chips: [colour(change.before), colour(change.after)], text: `${said(change.before)} → ${said(change.after)}` };
+  if (change.path === 'height_mm') { const tall = (v) => (v ? `${v} mm` : tr('sin fijar', 'not set'));
+    return { name: tr('Altura impresa', 'Printed height'), chips: [], text: `${tall(change.before)} → ${tall(change.after)}` }; }
+  if (change.path === 'name') return { name: tr('Nombre', 'Name'), chips: [], text: `${change.before ?? ''} → ${change.after ?? ''}` };
   return { name: change.label || change.path, chips: [], text: change.op === 'call' ? '' : `${change.before ?? ''} → ${change.after ?? ''}` };
 }
 
